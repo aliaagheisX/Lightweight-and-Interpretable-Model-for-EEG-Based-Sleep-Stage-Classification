@@ -1,0 +1,290 @@
+% Written by Claude Opus 5.5 (claude-opus-5-5)
+% User prompt: "see docs/report latex this was old latex template now I just set outline quickly I want to remove
+% the old data, fill the new template only template dont add paragraphs by your hand except those
+% 1. dataset very small paragraph (take it from the paper directly SleepSatelightFTC) and citations to original dataset
+% 2. latex diagram of preprocssing pipeline and subtitles of each phase I will write it by hand
+% 3. the other titles with placeholders TODO
+% the subject called CMP612 Neural Networks and Deep Learning supervised by Dr. Ahmed Hamdy Abdel-Gawad"
+% Build from this directory: latexmk -pdf nn_report.tex
+
+\documentclass[11pt,a4paper]{article}
+
+% --- Preamble ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{geometry}
+\usepackage{enumitem}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{cleveref}
+\usepackage{bookmark}
+\usepackage{titlesec}
+\usepackage{changepage}
+\usepackage[most]{tcolorbox}
+\usepackage{fontawesome5}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, calc, fit}
+
+% Page layout
+\geometry{margin=1in, right=1.25in}
+
+% --- Headings ---
+\titlespacing*{\section}{0pt}{3.5ex plus 1ex minus .2ex}{2.3ex plus .2ex}
+\titlespacing*{\subsection}{0pt}{2.75ex plus .5ex minus .2ex}{1.5ex plus .2ex}
+\titlespacing*{\subsubsection}{0pt}{2.25ex plus .5ex minus .2ex}{1ex plus .2ex}
+
+\newcommand{\headingOne}[1]{\section{#1}}
+\newcommand{\headingTwo}[1]{\subsection{#1}}
+\newcommand{\headingOneStar}[1]{\section*{#1}}
+
+% --- Section content margin ---
+\newenvironment{sectioncontent}{\begin{adjustwidth}{1.5em}{1em}}{\end{adjustwidth}}
+
+% --- GitHub-style note: blue left bar, small text ---
+\definecolor{notecolor}{HTML}{0969DA}
+\newtcolorbox{note}{enhanced, breakable, frame hidden, sharp corners,
+    colback=white, borderline west={3pt}{0pt}{notecolor},
+    left=8pt, right=0pt, top=2pt, bottom=2pt, before upper=\small,
+    before skip=8pt, after skip=8pt}
+\newcommand{\notelabel}{{\color{notecolor}\faInfoCircle\ \textbf{Note}}\par\smallskip}
+
+% --- Placeholder for work not yet done ---
+\newcommand{\TODO}[1][]{\textcolor{red}{\textbf{[TODO]}}\if\relax\detokenize{#1}\relax\else\ \textcolor{red}{#1}\fi}
+
+\graphicspath{{assets/}{../../experiments/}}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue,
+    citecolor=blue,
+    urlcolor=blue,
+    bookmarksnumbered=true,
+}
+
+% --- Document ---
+\begin{document}
+
+% --- Header ---
+\noindent
+\begin{minipage}[c]{0.15\textwidth}
+    \includegraphics[width=\linewidth]{CUFE_1.png}
+\end{minipage}
+\hfill
+\begin{minipage}[c]{0.65\textwidth}
+    \centering
+    {\Large\textbf{CMP612 Neural Networks and Deep Learning}}\\[4pt]
+    {\large\textbf{Project Report}}\\[4pt]
+    Under Supervision of\\
+    \textbf{Dr.\ Ahmed Hamdy Abdel-Gawad}\\[4pt]
+    A Lightweight and Interpretable Deep Learning Model for\\
+    Single-Channel EEG-Based Sleep Stage Classification\\[4pt]
+    \today
+\end{minipage}
+\hfill
+\begin{minipage}[c]{0.15\textwidth}
+    \raggedleft
+    \includegraphics[width=\linewidth]{CUFE_2.png}
+\end{minipage}
+
+\vspace{1em}
+\begin{center}
+\begin{tabular}{l@{\hspace{2em}}l}
+\textbf{Name} & \textbf{ID} \\
+\hline
+Aliaa Gheis & 202510590 \\
+Salma Hamed & 202510381 \\
+\end{tabular}
+\end{center}
+\vspace{0.5em}
+\noindent\rule{\linewidth}{0.4pt}
+\vspace{0.5em}
+
+% --- Outline ---
+\headingOneStar{Outline}
+\addcontentsline{toc}{section}{Outline}
+\begin{itemize}[leftmargin=*]
+    \item \hyperref[sec:dataset]{1. Dataset}
+    \item \hyperref[sec:preprocessing]{2. Preprocessing}
+    \item \hyperref[sec:model_experiments]{3. New Model Experiments}
+    \item \hyperref[sec:evaluation]{4. Evaluation}
+    \item \hyperref[sec:conclusion]{5. Conclusion}
+    \item \hyperref[sec:limitations]{6. Limitations}
+    \item \hyperref[sec:references]{7. References}
+\end{itemize}
+
+\listoffigures
+
+\newpage
+
+% ==========================================================
+% 1. Dataset
+% ==========================================================
+\headingOne{Dataset}
+\label{sec:dataset}
+\begin{sectioncontent}
+Following SleepSatelightFTC~\cite{ito2025satelight}, we used a public dataset,
+Sleep-EDF Database Expanded~\cite{kemp2000sleepedf,goldberger2000physionet}.
+The 2018 Sleep Cassette (Sleep-EDF-78) consists of PSG data over 153 nights
+acquired from 78 healthy participants (37 males and 41 females) aged
+25--101 years. The PSG data were annotated by an expert according to the
+R\,\&\,K manual~\cite{rechtschaffen1968manual}, which defines six sleep stages.
+Only the Fpz--Cz EEG channel was used, and the sampling frequency of the
+acquired EEG signals was 100\,Hz.
+\end{sectioncontent}
+
+% ==========================================================
+% 2. Preprocessing
+% ==========================================================
+\headingOne{Preprocessing}
+\label{sec:preprocessing}
+\begin{sectioncontent}
+
+\tikzset{
+    stage/.style={draw, rounded corners=2pt, fill=#1, align=center,
+                  font=\footnotesize, minimum width=34mm, minimum height=9mm, inner sep=4pt},
+    stage/.default=white,
+    arr/.style={-{Stealth[length=2mm]}, semithick},
+    lbl/.style={font=\scriptsize, inner sep=1pt},
+}
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[node distance=6mm and 8mm]
+    \node[stage=gray!12]   (raw)   {Raw PSG + Hypnogram\\(EDF, 100\,Hz)};
+    \node[stage=blue!10, right=of raw]   (chan)  {Channel selection\\EEG Fpz--Cz};
+    \node[stage=blue!10, right=of chan]  (crop)  {Crop\\30\,min before / after sleep};
+    \node[stage=blue!10, below=of crop]  (res)   {Anti-alias + downsample\\100 $\rightarrow$ 50\,Hz};
+    \node[stage=blue!10, left=of res]    (epo)   {30\,s epoching\\$1500$ samples};
+    \node[stage=blue!10, left=of epo]    (lab)   {Label mapping\\N4 $\rightarrow$ N3, drop M\,/\,?};
+    \node[stage=green!12, below=of lab]  (time)  {Time input\\$1\times1500$ ($\mu$V)};
+    \node[stage=orange!15, right=of time] (psd)  {Multitaper PSD\\(dB)};
+    \node[stage=green!12, right=of psd]  (freq)  {Frequency input\\$1\times750$ (0--25\,Hz)};
+
+    \draw[arr] (raw) -- (chan);
+    \draw[arr] (chan) -- (crop);
+    \draw[arr] (crop) -- (res);
+    \draw[arr] (res) -- (epo);
+    \draw[arr] (epo) -- (lab);
+    \draw[arr] (lab) -- (time);
+    \draw[arr] (lab.south east) -- (psd.north west);
+    \draw[arr] (psd) -- (freq);
+\end{tikzpicture}
+\caption{Preprocessing pipeline for Sleep-EDF-78 (single-channel Fpz--Cz)}
+\label{fig:preprocessing}
+\end{figure}
+
+\headingTwo{Channel Selection}
+\TODO
+
+\headingTwo{Cropping Around Sleep}
+\TODO
+
+\headingTwo{Anti-Aliasing and Downsampling}
+\TODO
+
+\headingTwo{Epoching}
+\TODO
+
+\headingTwo{Label Mapping}
+To ensure consistency in data labeling, we excluded epochs marked as
+``MOVEMENT'' or ``?'', which indicate excessive body motion artifacts or
+noise, as per the R\,\&\,K manual~\cite{rechtschaffen1968manual} used in the
+Sleep-EDF dataset. These labels denote epochs where sleep staging was deemed
+unreliable by expert annotators. This exclusion approach aligns with previous
+studies, including TinySleepNet~\cite{supratak2020tinysleepnet}. To adhere to
+the manual of the American Academy of Sleep Medicine~\cite{berry2018aasm},
+which defines five sleep stages, all the N4 labels were merged into the N3
+label~\cite{ito2025satelight}.
+
+\headingTwo{Frequency Input (Multitaper Spectrum)}
+\TODO
+
+\end{sectioncontent}
+
+\newpage
+% ==========================================================
+% 3. New Model Experiments
+% ==========================================================
+\headingOne{New Model Experiments}
+\label{sec:model_experiments}
+\begin{sectioncontent}
+\TODO
+\end{sectioncontent}
+
+% ==========================================================
+% 4. Evaluation
+% ==========================================================
+\headingOne{Evaluation}
+\label{sec:evaluation}
+\begin{sectioncontent}
+\TODO
+\end{sectioncontent}
+
+% ==========================================================
+% 5. Conclusion
+% ==========================================================
+\headingOne{Conclusion}
+\label{sec:conclusion}
+\begin{sectioncontent}
+\TODO
+\end{sectioncontent}
+
+% ==========================================================
+% 6. Limitations
+% ==========================================================
+\headingOne{Limitations}
+\label{sec:limitations}
+\begin{sectioncontent}
+\TODO
+\end{sectioncontent}
+
+% ==========================================================
+% 7. References
+% ==========================================================
+\phantomsection
+\label{sec:references}
+\begin{thebibliography}{9}
+\addcontentsline{toc}{section}{References}
+
+\bibitem{ito2025satelight}
+A.~Ito and T.~Tanaka, ``SleepSatelightFTC: A lightweight and interpretable deep
+learning model for single-channel EEG-based sleep stage classification,''
+\emph{IEEE Access}, vol.~13, 2025, doi:10.1109/ACCESS.2025.3549436.
+
+\bibitem{kemp2000sleepedf}
+B.~Kemp, A.~H. Zwinderman, B.~Tuk, H.~A.~C. Kamphuisen, and J.~J.~L. Oberye,
+``Analysis of a sleep-dependent neuronal feedback loop: The slow-wave
+microcontinuity of the EEG,'' \emph{IEEE Trans. Biomed. Eng.}, vol.~47, no.~9,
+pp.~1185--1194, Sep. 2000.
+
+\bibitem{goldberger2000physionet}
+A.~L. Goldberger, L.~A.~N. Amaral, L.~Glass, J.~M. Hausdorff, P.~C. Ivanov,
+R.~G. Mark, J.~E. Mietus, G.~B. Moody, C.-K. Peng, and H.~E. Stanley,
+``PhysioBank, PhysioToolkit, and PhysioNet: Components of a new research
+resource for complex physiologic signals,'' \emph{Circulation}, vol.~101,
+no.~23, pp.~e215--e220, Jun. 2000.
+
+\bibitem{rechtschaffen1968manual}
+A.~Rechtschaffen and A.~Kales, \emph{A Manual of Standardized Terminology,
+Techniques and Scoring System for Sleep Stages of Human Subjects}.
+Washington, DC, USA: U.S. Government Printing Office, 1968.
+
+\bibitem{supratak2020tinysleepnet}
+A.~Supratak and Y.~Guo, ``TinySleepNet: An efficient deep learning model for
+sleep stage scoring based on raw single-channel EEG,'' in \emph{Proc. 42nd
+Annu. Int. Conf. IEEE Eng. Med. Biol. Soc. (EMBC)}, Jul. 2020, pp.~641--644.
+
+\bibitem{berry2018aasm}
+R.~B. Berry, R.~Brooks, C.~E. Gamaldo, S.~M. Harding, R.~M. Lloyd, C.~L. Marcus,
+and B.~V. Vaughn, ``The AASM manual for the scoring of sleep and associated
+events: Rules, terminology and technical specifications, version 2.5,''
+Amer. Acad. Sleep Med., Darien, CT, USA, 2018.
+
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,126 @@
+# Preprocessing functions: written by the user.
+# SleepEDFDataset class, amplitude_spectrum, and moving the functions into the class as static methods:
+# written by Claude Opus 5.5 (claude-opus-5-5)
+# User prompts: "see data_sleepedf_cassete in src suggest better name and add pytorch dataset
+# with static functions of those public", "first move the functions to be inside class lol",
+# "create new constants.py with those and make dataset use it and models" (constants moved to constants.py),
+# "start sectionized by adding comments ... use header # ---- \n # ---------- Validation" (section headers),
+# "move amplitude_spectrum to be inside preprocess fn and return X_freq"
+import mne
+import torch
+import numpy as np
+from pathlib import Path
+from tqdm.auto import tqdm
+from torch.utils.data import Dataset
+from mne.time_frequency import psd_array_multitaper
+
+from constants import DATA_SAMPLE_FREQ, DATA_EPOCH_LEN, DATA_WAKE_MARGIN_SEC, DATA_LABELS, DATA_SLEEP_STAGES, DATA_MISSING_SUBJECTS
+
+
+class SleepEDFDataset(Dataset):
+    """Sleep-EDF Cassette epochs. Item: ((x_time (1,1500), x_freq (1,750)), label)."""
+    # ==================================================================================
+    # Pytorch Dataset Functions
+    # ==================================================================================
+    def __init__(self, x_time, x_freq, y, subject):
+        self.x_time, self.x_freq = torch.as_tensor(x_time), torch.as_tensor(x_freq)
+        self.y, self.subject = torch.as_tensor(y).long(), np.asarray(subject)
+
+    def __len__(self):
+        return len(self.y)
+
+    def __getitem__(self, i):
+        return (self.x_time[i], self.x_freq[i]), self.y[i]
+
+    # ==================================================================================
+    # Saving & Loading & Selecting Subsets Dataset
+    # ==================================================================================
+    @classmethod
+    def from_npz(cls, path):
+        d = np.load(path)
+        return cls(d["x_time"], d["x_freq"], d["y"], d["subject"])
+
+    def save(self, path):
+        np.savez_compressed(path, x_time=self.x_time.numpy(), x_freq=self.x_freq.numpy(), y=self.y.numpy(), subject=self.subject)
+
+ 
+    def subset(self, subjects):
+        """New dataset with only these subjects (for subject-wise train/val/test splits)."""
+        m = np.isin(self.subject, list(subjects))
+        return SleepEDFDataset(self.x_time[m], self.x_freq[m], self.y[m], self.subject[m])
+
+    # ==================================================================================
+    # Raw Dataset Paths helpers + Preprocessers
+    # ==================================================================================
+    @staticmethod
+    def subject_id(file_path: Path) -> int:
+        return int(file_path.name[3:5])  # "SC4001E0-PSG.edf" -> 0
+
+    @staticmethod
+    def sample_id(file_path: Path) -> str:
+        return file_path.name[:6]  # "SC4001E0-PSG.edf" -> "SC4001" (subject 00, night 1)
+
+
+    @staticmethod
+    def download(output_path: str | Path = "data/mne_data"):
+        subjects = [s for s in range(83) if s not in DATA_MISSING_SUBJECTS]   # 78 subjects
+        return mne.datasets.sleep_physionet.age.fetch_data(subjects, recording=[1, 2], path=str(output_path), on_missing="warn")
+
+
+    @staticmethod
+    def preprocess(data_dir: Path | str, selected_subjects: set[int],
+                   sample_freq=DATA_SAMPLE_FREQ, wake_margin_sec=DATA_WAKE_MARGIN_SEC, epoch_len=DATA_EPOCH_LEN, n_jobs=-1):
+        """-> X_time (N,1,1500) µV, X_freq (N,1,750) dB, y (N,), subject (N,)"""
+        data_dir = Path(data_dir)
+        psg_files = {SleepEDFDataset.sample_id(p): p for p in data_dir.rglob("*-PSG.edf") if SleepEDFDataset.subject_id(p) in selected_subjects}
+        hyp_files = {SleepEDFDataset.sample_id(p): p for p in data_dir.rglob("*-Hypnogram.edf") if SleepEDFDataset.subject_id(p) in selected_subjects}
+
+        # filter nights with no hypnogram (or no PSG)
+        print("missing: ", sorted(psg_files.keys() ^ hyp_files.keys()))
+        nights = sorted(psg_files.keys() & hyp_files.keys())
+
+        X, y, subject = [], [], []
+        for night in tqdm(nights):
+            raw = mne.io.read_raw_edf(psg_files[night], include=["EEG Fpz-Cz"], preload=False, verbose="error")
+            raw.set_annotations(mne.read_annotations(hyp_files[night]), emit_warning=False)
+
+            # sleep stages only (no W, no ?)
+            sleep = [a for a in raw.annotations if a["description"] in DATA_SLEEP_STAGES]
+            # keep 30min before sleep - sleep - 30min after sleep
+            start = sleep[0]["onset"] - raw.first_time - wake_margin_sec
+            end = sleep[-1]["onset"] + sleep[-1]["duration"] - raw.first_time + wake_margin_sec
+            raw.crop(max(0.0, start), min(raw.times[-1], end))
+
+            # anti-alias + downsample: FFT resampling = brick-wall low-pass at new Nyquist (25 Hz), then 100 -> 50 Hz
+            raw.load_data(verbose="error").resample(sample_freq, window="boxcar", verbose="error")
+
+            events, _ = mne.events_from_annotations(raw, event_id=DATA_LABELS, chunk_duration=epoch_len, verbose="error")
+            epochs = mne.Epochs(raw, events, tmin=0.0, tmax=epoch_len - 1.0 / sample_freq,
+                                baseline=None, preload=True, verbose="error")
+
+            X.append(epochs.get_data(units="uV").astype(np.float32))
+            y.append(epochs.events[:, 2])
+            subject.append(np.full(len(epochs), SleepEDFDataset.subject_id(psg_files[night])))
+        X = np.concatenate(X)
+
+        # frequency input: multitaper spectrum in dB, 0-25 Hz at 1/30 Hz -> 751 bins, drop Nyquist -> 750
+        psd, _ = psd_array_multitaper(X, sfreq=sample_freq, fmin=0, fmax=sample_freq / 2,
+                                      normalization="full", n_jobs=n_jobs, verbose="error")
+        X_freq = (10 * np.log10(psd[..., :-1] + 1e-12)).astype(np.float32)
+        
+        return X, X_freq, np.concatenate(y), np.concatenate(subject)
+
+
+
+if __name__ == "__main__":
+    # Download and Process dataset
+    data_dir = Path("data/raw/mne_data")
+    SleepEDFDataset.download(data_dir)
+    
+    all_subjects = set(SleepEDFDataset.subject_id(p) for p in data_dir.rglob("*PSG*"))
+    dataset = SleepEDFDataset(*SleepEDFDataset.preprocess(data_dir, all_subjects))
+    out = Path("data/processed/sleep_edf_78.npz")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    dataset.save(out)
+    print(f"saved {out}: {len(dataset)} epochs, {len(np.unique(dataset.subject))} subjects, classes {np.bincount(dataset.y)}")
+    

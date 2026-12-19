@@ -1,0 +1,17 @@
+# Written by Claude Opus 5.5 (claude-opus-5-5)
+# User prompt: "implement the models inside src" — SleepSatelightFTC as in the paper (Fig. 1 + Fig. 2)
+# fixed values (fs, n_time, n_freq, n_classes) live in src/constants.py
+# data/train/cv sections: "design training script and evaluation script" (training recipe, Claude Opus 5.5)
+# Run: python src/train.py configs/satelight.yaml   (stage 1, then set context.enabled: true for stage 2)
+model:
+  m_blocks: 3       # attention blocks per branch (paper: 1, 2 or 3)
+  attention: self-attn   # src/attention.py ATTENTION_REGISTRY: self-attn (paper) | multihead
+  attention_kwargs: {}   # multihead: {heads: 4}; channels 32/64/96 must be divisible by heads
+  dropout: 0.2
+  fc_residual: false
+  feat_dim: 300
+
+context:
+  enabled: false    # stage 1: false (train EpochModel); stage 2: true (k-epoch context model)
+  k: 15             # paper best: 25 (Sleep-EDF-20), 15 (Sleep-EDF-78)
+  freeze: true
