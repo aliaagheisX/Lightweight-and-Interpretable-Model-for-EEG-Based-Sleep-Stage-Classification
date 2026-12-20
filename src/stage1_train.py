@@ -5,16 +5,18 @@
 # "remove all stupid conditions ... small functions with only one use remove it" (save_artifacts inlined into run);
 # "use var names easy to read use regex to replace all ... remove timing ... use tqdm in both eval and train loops";
 # "swutch to dataloader" (DataLoader instead of torch.randperm over GPU tensors);
-# "just create save_model and call it inside train for now and remove scalars make it use only inside evaluate"
+# "just create save_model and call it inside train for now and remove scalars make it use only inside evaluate";
+# "let's make them all configurable with defaults current behaviour": run.seed (default 42) -> <output_dir>/<name>/seed_<seed>/, data.z_score;
+# "make all training use validation without cv folds ... save it inside in data processed npz file like train and test
+# And in config read val_path or val_pct" (one train run, early stopping on the val split; CV folds + final retrain removed)
 #
-# python src/stage1_train.py configs/satelight.yaml
-# -> runs/<name>/{fold_0..fold_9, final}/{best.pt, history.csv, metrics.json, val_preds.npz, subjects.json}
+# python -m src.stage1_train configs/satelight.yaml
+# -> <output_dir>/<name>/seed_<seed>/{best.pt, history.csv, metrics.json, val_preds.npz, subjects.json, config.yaml}
 import os
 import copy
 import json
 import yaml
 import wandb
-import shutil
 from pathlib import Path
 from dotenv import load_dotenv
 import numpy as np
@@ -90,50 +92,39 @@ def save_model(out: Path, model: EpochModel, cfg: dict, history: list, best: dic
     save_preds(out / "val_preds.npz", val_dataset.y, best["logits"], val_dataset.subject)
 
 
-def train(cfg: dict, name: str, train_dataset: SleepEDFDataset, val_dataset: SleepEDFDataset, run_dir: Path, device: str):
-    """Train one model (a CV fold or final) and save everything visualization needs to run_dir/name."""
-    print(f"=== {name}: train {len(np.unique(train_dataset.subject))} subjects / {len(train_dataset)} epochs, "
+def train(cfg: dict, train_dataset: SleepEDFDataset, val_dataset: SleepEDFDataset, run_dir: Path, device: str):
+    """Train one model, early-stop on val, save everything visualization needs to run_dir."""
+    seed = cfg["run"].get("seed", 42)
+    print(f"=== {run_dir}: train {len(np.unique(train_dataset.subject))} subjects / {len(train_dataset)} epochs, "
           f"val {len(np.unique(val_dataset.subject))} subjects / {len(val_dataset)} epochs")
-    wandb_run = wandb.init(project=cfg["run"]["wandb_project"], group=cfg["run"]["name"], name=name, config=cfg)
-    
+    wandb_run = wandb.init(project=cfg["run"]["wandb_project"], group=cfg["run"]["name"], name=f"seed_{seed}", config=cfg)
+
     model, history, best = fit(cfg, train_dataset, val_dataset, device)
-    log_metrics(best["metrics"], f"{name}/best_val")
-    
+    log_metrics(best["metrics"], "best_val")
+
     wandb_run.summary.update({f"best_val/{key}": v for key, v in best["metrics"].items()} | {"best_epoch": best["epoch"]})
     wandb_run.finish()
 
-    save_model(run_dir / name, model, cfg, history, best, train_dataset, val_dataset)
+    save_model(run_dir, model, cfg, history, best, train_dataset, val_dataset)
 
 
 def main(cfg_path):
     wandb.login(key=os.environ["WANDB_KEY"])
-    
+
     cfg = yaml.safe_load(Path(cfg_path).read_text())
-    
+
     seed = cfg["run"].get("seed", 42)
     device = cfg["run"].get("device")
     out_dir = Path(cfg["run"].get("output_dir", "experiments"))
-    
-    run_dir = out_dir / cfg["run"]["name"]
+
+    run_dir = out_dir / cfg["run"]["name"] / f"seed_{seed}"  # same experiment, several seeds side by side
     run_dir.mkdir(parents=True, exist_ok=True)
-    
+
     torch.manual_seed(seed)
-    shutil.copy(cfg_path, run_dir / "config.yaml")
+    (run_dir / "config.yaml").write_text(Path(cfg_path).read_text())  # read-then-write: works when cfg already lives in run_dir
 
-    train_full = SleepEDFDataset.from_npz(cfg["data"]["train"])
-    subjects = np.random.default_rng(seed).permutation(np.unique(train_full.subject))
-
-    # ---------- subject-wise CV on train (model selection) ----------
-    cv = cfg["train"]["cv"]
-    groups = np.array_split(subjects, cv["n_folds"])
-    for fold in range(cv["n_folds"]) if cv["folds"] == "all" else cv["folds"]:
-        train(cfg, f"fold_{fold}", train_full.subset(set(subjects) - set(groups[fold])), train_full.subset(groups[fold]), run_dir, device)
-
-    # ---------- final model: all train subjects, a few held out only for early stopping ----------
-    if cfg["train"]["final"]["enabled"]:
-        n_val = round(cfg["train"]["final"]["es_val_frac"] * len(subjects))
-        es_val = subjects[::-1][:n_val]  # different subjects than fold_0's val (first group)
-        train(cfg, "final", train_full.subset(set(subjects) - set(es_val)), train_full.subset(es_val), run_dir, device)
+    train_dataset, val_dataset = SleepEDFDataset.from_cfg(cfg["data"])
+    train(cfg, train_dataset, val_dataset, run_dir, device)
 
 
 if __name__ == "__main__":

@@ -9,6 +9,10 @@
 # subject_ages + split_by_subject + train/test files in __main__: Claude Opus 5.5 (claude-opus-5-5), prompt:
 # "inside Dataset add small function that sample by subjects and return two datasets and inside main return
 # two one train and test" (held-out test ~20% of subjects, stratified by age)
+# z_score option in __init__: Claude Opus 5.5 (claude-opus-5-5), prompt: "in dataset make it take optional
+# z_score_normalization and do it inside __init__ if true the default false"
+# from_cfg + val npz in __main__: Claude Opus 5.5 (claude-opus-5-5), prompt: "make all training use validation without cv folds ... save it inside in data processed npz file like train and test
+# And in config read val_path or val_pct"
 import re
 import mne
 import torch
@@ -26,8 +30,10 @@ class SleepEDFDataset(Dataset):
     # ==================================================================================
     # Pytorch Dataset Functions
     # ==================================================================================
-    def __init__(self, x_time, x_freq, y, subject):
+    def __init__(self, x_time, x_freq, y, subject, z_score=False):
         self.x_time, self.x_freq = torch.as_tensor(x_time), torch.as_tensor(x_freq)
+        if z_score:  # per 30 s epoch, each input over its own samples: no train statistics, so no leakage across splits
+            self.x_time, self.x_freq = [(x - x.mean(-1, keepdim=True)) / (x.std(-1, keepdim=True) + 1e-8) for x in (self.x_time, self.x_freq)]
         self.y, self.subject = torch.as_tensor(y).long(), np.asarray(subject)
 
     def __len__(self):
@@ -40,9 +46,18 @@ class SleepEDFDataset(Dataset):
     # Saving & Loading & Selecting Subsets Dataset
     # ==================================================================================
     @classmethod
-    def from_npz(cls, path):
+    def from_npz(cls, path, z_score=False):
         d = np.load(path)
-        return cls(d["x_time"], d["x_freq"], d["y"], d["subject"])
+        return cls(d["x_time"], d["x_freq"], d["y"], d["subject"], z_score)
+
+    @classmethod
+    def from_cfg(cls, data_cfg):
+        """`data:` config -> (train, val). val = data.val npz if set, else data.val_pct of the train subjects
+        (age-stratified, fixed split seed 0, so every run seed sees the same split)."""
+        train = cls.from_npz(data_cfg["train"], data_cfg.get("z_score", False))
+        if data_cfg.get("val"):
+            return train, cls.from_npz(data_cfg["val"], data_cfg.get("z_score", False))
+        return train.split_by_subject(cls.subject_ages(data_cfg.get("raw_dir", "data/raw/mne_data")), data_cfg["val_pct"], seed=0)
 
     def save(self, path):
         np.savez_compressed(path, x_time=self.x_time.numpy(), x_freq=self.x_freq.numpy(), y=self.y.numpy(), subject=self.subject)
@@ -140,11 +155,14 @@ if __name__ == "__main__":
     
     all_subjects = set(SleepEDFDataset.subject_id(p) for p in data_dir.rglob("*PSG*"))
     dataset = SleepEDFDataset(*SleepEDFDataset.preprocess(data_dir, all_subjects))
-    # held-out test set (~20% subjects, age-stratified): touched once at the very end; CV runs on train only
-    train, test = dataset.split_by_subject(SleepEDFDataset.subject_ages(data_dir), test_frac=0.2, seed=0)
+    # held-out test set (~20% subjects, age-stratified): touched once at the very end
+    ages = SleepEDFDataset.subject_ages(data_dir)
+    train, test = dataset.split_by_subject(ages, test_frac=0.2, seed=0)
+    # validation (~15% of train subjects, age-stratified): early stopping + model selection
+    train, val = train.split_by_subject(ages, test_frac=0.15, seed=0)
     out = Path("data/processed")
     out.mkdir(parents=True, exist_ok=True)
-    for name, d in [("train", train), ("test", test)]:
+    for name, d in [("train", train), ("val", val), ("test", test)]:
         d.save(out / f"sleep_edf_78_{name}.npz")
         print(f"{name}: {len(d)} epochs, subjects {sorted(np.unique(d.subject).tolist())}, classes {np.bincount(d.y, minlength=5)}")
     

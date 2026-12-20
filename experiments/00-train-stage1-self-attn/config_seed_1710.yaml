@@ -1,12 +1,14 @@
 run:
-  name: satelight_m3
-  output_dir: experiments/00-train-stage1-self-attn
+  name: 00-train-stage1-self-attn
+  output_dir: experiments    # artifacts -> experiments/<name>/{fold_0..fold_9,final,eval}
   wandb_project: sleep-staging
-  seed: 42
+  seed: 1710
   device: cuda
 
 data:
-  train: data/processed/sleep_edf_78_train.npz   # CV + final training
+  train: data/processed/sleep_edf_78_train.npz
+  val: data/processed/sleep_edf_78_val.npz       # early stopping + model selection; remove to use val_pct
+  val_pct: 0.15     # only if val is not set: this fraction of train subjects (age-stratified)
   test: data/processed/sleep_edf_78_test.npz     # held-out, only evaluate.py --test opens it
 
 model:
@@ -26,12 +28,6 @@ train:
     betas: [0.9, 0.999]
     eps: 1.0e-7
   early_stopping_patience: 5
-  cv:
-    n_folds: 10     # subject-wise, on the train file only
-    folds: all      # all | list of fold ids, e.g. [0] while developing
-  final:
-    enabled: true   # after CV: retrain on all train subjects
-    es_val_frac: 0.1  # fraction of train subjects held out for early stopping of the final model
 
 eval:
   batch_size: 1024  

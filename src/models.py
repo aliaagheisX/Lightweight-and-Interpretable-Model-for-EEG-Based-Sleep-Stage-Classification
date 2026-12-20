@@ -3,7 +3,8 @@
 # Fig. 1 epoch-wise model + Fig. 2 context model); "create new file with attention ... pass to model the
 # attention mechanism I want" (attention classes live in attention.py, model receives the class);
 # "create new constants.py with those and make dataset use it and models" (fs/n_time/n_freq/n_classes -> constants.py);
-# "should be build_from_cfg(that take model config)" (build_model -> build_from_cfg(model_cfg))
+# "should be build_from_cfg(that take model config)" (build_model -> build_from_cfg(model_cfg));
+# "let's make them all configurable with defaults current behaviour" "add config in model to use only time only freq and both the default is both" (branches)
 #
 # Our reading of ambiguous parts of Fig. 1 (no official code found), chosen because it matches the paper's
 # 4.7e5 parameters and the ~1.8x increase at 100 Hz:
@@ -68,18 +69,23 @@ class Branch(nn.Module):
 class EpochModel(nn.Module):
     """Fig. 1: time branch + frequency branch -> FC 300 -> FC 5 (logits; softmax is in the loss)."""
 
-    def __init__(self, attention, attention_kwargs=None, m_blocks=3, dropout=0.2, fc_residual=False, feat_dim=300):
-        """attention: class from ATTENTION_REGISTRY, built as attention(channels, **attention_kwargs)"""
+    def __init__(self, attention, attention_kwargs=None, m_blocks=3, dropout=0.2, fc_residual=False, feat_dim=300, branches="both"):
+        """attention: class from ATTENTION_REGISTRY, built as attention(channels, **attention_kwargs)
+        branches: both | time | freq (time/freq = paper Table 4 ablations; the unused input is ignored)"""
         super().__init__()
         args = (DATA_SAMPLE_FREQ, m_blocks, attention, attention_kwargs or {}, dropout, fc_residual)
-        self.time, self.freq = Branch(*args), Branch(*args)
+        self.time = Branch(*args) if branches in ("both", "time") else None
+        self.freq = Branch(*args) if branches in ("both", "freq") else None
         with torch.no_grad():
-            n_flat = self.time(torch.zeros(2, 1, DATA_N_TIME)).shape[1] + self.freq(torch.zeros(2, 1, DATA_N_FREQ)).shape[1]
+            n_flat = self.branch_outputs(torch.zeros(2, 1, DATA_N_TIME), torch.zeros(2, 1, DATA_N_FREQ)).shape[1]
         self.fc1 = nn.Linear(n_flat, feat_dim)
         self.fc2 = nn.Linear(feat_dim, N_CLASSES)
 
+    def branch_outputs(self, x_time, x_freq):  # flattened outputs of the enabled branches, concatenated
+        return torch.cat([branch(x) for branch, x in [(self.time, x_time), (self.freq, x_freq)] if branch is not None], dim=1)
+
     def features(self, x_time, x_freq):  # -> (B, 300), used by the context model
-        return self.fc1(torch.cat([self.time(x_time), self.freq(x_freq)], dim=1))
+        return self.fc1(self.branch_outputs(x_time, x_freq))
 
     def forward(self, x_time, x_freq):
         return self.fc2(self.features(x_time, x_freq))
