@@ -1,8 +1,14 @@
-# Written by Claude Opus 5.5 (claude-opus-5-5)
-# User prompt: "implement the models inside src" — SleepSatelightFTC as in the paper (Fig. 1 + Fig. 2)
-# fixed values (fs, n_time, n_freq, n_classes) live in src/constants.py
-# data/train/cv sections: "design training script and evaluation script" (training recipe, Claude Opus 5.5)
-# Run: python src/train.py configs/satelight.yaml   (stage 1, then set context.enabled: true for stage 2)
+run:
+  name: satelight_m3
+  output_dir: experiments          # artifacts -> experiments/<name>/{fold_0..fold_9,final,eval}
+  wandb_project: sleep-staging   # always on, WANDB_KEY from .env
+  seed: 42
+  device: cuda
+
+data:
+  train: data/processed/sleep_edf_78_train.npz   # CV + final training
+  test: data/processed/sleep_edf_78_test.npz     # held-out, only evaluate.py --test opens it
+
 model:
   m_blocks: 3       # attention blocks per branch (paper: 1, 2 or 3)
   attention: self-attn   # src/attention.py ATTENTION_REGISTRY: self-attn (paper) | multihead
@@ -11,7 +17,25 @@ model:
   fc_residual: false
   feat_dim: 300
 
-context:
-  enabled: false    # stage 1: false (train EpochModel); stage 2: true (k-epoch context model)
+train:
+  batch_size: 32
+  max_epochs: 100
+  optimizer:        # any torch.optim class name + its kwargs
+    name: Adam
+    lr: 0.001
+    betas: [0.9, 0.999]
+    eps: 1.0e-7
+  early_stopping_patience: 5
+  cv:
+    n_folds: 10     # subject-wise, on the train file only
+    folds: all      # all | list of fold ids, e.g. [0] while developing
+  final:
+    enabled: true   # after CV: retrain on all train subjects
+    es_val_frac: 0.1  # fraction of train subjects held out for early stopping of the final model
+
+eval:
+  batch_size: 1024  # eval mode: BN uses running stats, so batch size does not change results
+
+context:            # stage 2 (not implemented yet)
   k: 15             # paper best: 25 (Sleep-EDF-20), 15 (Sleep-EDF-78)
   freeze: true

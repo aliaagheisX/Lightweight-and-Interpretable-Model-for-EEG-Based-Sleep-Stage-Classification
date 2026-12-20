@@ -6,6 +6,10 @@
 # "create new constants.py with those and make dataset use it and models" (constants moved to constants.py),
 # "start sectionized by adding comments ... use header # ---- \n # ---------- Validation" (section headers),
 # "move amplitude_spectrum to be inside preprocess fn and return X_freq"
+# subject_ages + split_by_subject + train/test files in __main__: Claude Opus 5.5 (claude-opus-5-5), prompt:
+# "inside Dataset add small function that sample by subjects and return two datasets and inside main return
+# two one train and test" (held-out test ~20% of subjects, stratified by age)
+import re
 import mne
 import torch
 import numpy as np
@@ -14,7 +18,7 @@ from tqdm.auto import tqdm
 from torch.utils.data import Dataset
 from mne.time_frequency import psd_array_multitaper
 
-from constants import DATA_SAMPLE_FREQ, DATA_EPOCH_LEN, DATA_WAKE_MARGIN_SEC, DATA_LABELS, DATA_SLEEP_STAGES, DATA_MISSING_SUBJECTS
+from src.constants import DATA_SAMPLE_FREQ, DATA_EPOCH_LEN, DATA_WAKE_MARGIN_SEC, DATA_LABELS, DATA_SLEEP_STAGES, DATA_MISSING_SUBJECTS
 
 
 class SleepEDFDataset(Dataset):
@@ -49,6 +53,14 @@ class SleepEDFDataset(Dataset):
         m = np.isin(self.subject, list(subjects))
         return SleepEDFDataset(self.x_time[m], self.x_freq[m], self.y[m], self.subject[m])
 
+    def split_by_subject(self, ages: dict[int, int], test_frac=0.2, seed=42):
+        """-> (train, test) with no shared subjects. Stratified by age: sort subjects by age,
+        cut into chunks of round(1/test_frac), draw one test subject per chunk."""
+        subjects = sorted(np.unique(self.subject), key=lambda s: ages[s])
+        n, rng = round(1 / test_frac), np.random.default_rng(seed)
+        test = {int(rng.choice(subjects[i:i + n])) for i in range(0, len(subjects), n)}
+        return self.subset(set(subjects) - test), self.subset(test)
+
     # ==================================================================================
     # Raw Dataset Paths helpers + Preprocessers
     # ==================================================================================
@@ -60,6 +72,15 @@ class SleepEDFDataset(Dataset):
     def sample_id(file_path: Path) -> str:
         return file_path.name[:6]  # "SC4001E0-PSG.edf" -> "SC4001" (subject 00, night 1)
 
+
+    @staticmethod
+    def subject_ages(data_dir: Path | str) -> dict[int, int]:
+        """Age per subject from the EDF header patient field, e.g. "X F X Female_33yr" -> 33."""
+        ages = {}
+        for p in Path(data_dir).rglob("*-PSG.edf"):
+            with open(p, "rb") as f:
+                ages[SleepEDFDataset.subject_id(p)] = int(re.search(rb"(\d+)yr", f.read(88)).group(1))
+        return ages
 
     @staticmethod
     def download(output_path: str | Path = "data/mne_data"):
@@ -119,8 +140,11 @@ if __name__ == "__main__":
     
     all_subjects = set(SleepEDFDataset.subject_id(p) for p in data_dir.rglob("*PSG*"))
     dataset = SleepEDFDataset(*SleepEDFDataset.preprocess(data_dir, all_subjects))
-    out = Path("data/processed/sleep_edf_78.npz")
-    out.parent.mkdir(parents=True, exist_ok=True)
-    dataset.save(out)
-    print(f"saved {out}: {len(dataset)} epochs, {len(np.unique(dataset.subject))} subjects, classes {np.bincount(dataset.y)}")
+    # held-out test set (~20% subjects, age-stratified): touched once at the very end; CV runs on train only
+    train, test = dataset.split_by_subject(SleepEDFDataset.subject_ages(data_dir), test_frac=0.2, seed=0)
+    out = Path("data/processed")
+    out.mkdir(parents=True, exist_ok=True)
+    for name, d in [("train", train), ("test", test)]:
+        d.save(out / f"sleep_edf_78_{name}.npz")
+        print(f"{name}: {len(d)} epochs, subjects {sorted(np.unique(d.subject).tolist())}, classes {np.bincount(d.y, minlength=5)}")
     

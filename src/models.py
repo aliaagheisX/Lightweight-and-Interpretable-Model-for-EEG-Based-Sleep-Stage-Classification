@@ -2,7 +2,8 @@
 # User prompts: "implement the models inside src" (SleepSatelightFTC, Ito & Tanaka, IEEE Access 2025,
 # Fig. 1 epoch-wise model + Fig. 2 context model); "create new file with attention ... pass to model the
 # attention mechanism I want" (attention classes live in attention.py, model receives the class);
-# "create new constants.py with those and make dataset use it and models" (fs/n_time/n_freq/n_classes -> constants.py)
+# "create new constants.py with those and make dataset use it and models" (fs/n_time/n_freq/n_classes -> constants.py);
+# "should be build_from_cfg(that take model config)" (build_model -> build_from_cfg(model_cfg))
 #
 # Our reading of ambiguous parts of Fig. 1 (no official code found), chosen because it matches the paper's
 # 4.7e5 parameters and the ~1.8x increase at 100 Hz:
@@ -19,8 +20,8 @@ import torch.nn as nn
 import torch.nn.functional as F
 import yaml
 
-from attention import ATTENTION_REGISTRY
-from constants import DATA_SAMPLE_FREQ, DATA_N_TIME, DATA_N_FREQ, N_CLASSES
+from src.attention import ATTENTION_REGISTRY
+from src.constants import DATA_SAMPLE_FREQ, DATA_N_TIME, DATA_N_FREQ, N_CLASSES
 
 
 def bn(c):
@@ -106,17 +107,11 @@ class ContextModel(nn.Module):
         return self.fc(f.view(B, -1))
 
 
-def build_model(cfg):
-    """cfg: dict or path to YAML with a `model:` section (and `context:` for the k-epoch model)."""
-    if isinstance(cfg, (str, Path)):
-        cfg = yaml.safe_load(Path(cfg).read_text())
-    model_cfg = dict(cfg["model"])
+def build_from_cfg(model_cfg) -> EpochModel:
+    """model_cfg: the `model:` section of the YAML -> EpochModel (stage 2 wraps it in ContextModel)."""
+    model_cfg = dict(model_cfg)
     model_cfg["attention"] = ATTENTION_REGISTRY[model_cfg["attention"]]
-    model = EpochModel(**model_cfg)
-    if cfg.get("context", {}).get("enabled", False):
-        ctx = {k: v for k, v in cfg["context"].items() if k != "enabled"}
-        model = ContextModel(model, **ctx)
-    return model
+    return EpochModel(**model_cfg)
 
 
 def count_params(model):
@@ -126,5 +121,6 @@ def count_params(model):
 if __name__ == "__main__":
     import sys
 
-    model = build_model(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).parents[1] / "configs/satelight.yaml")
+    cfg_path = sys.argv[1] if len(sys.argv) > 1 else Path(__file__).parents[1] / "configs/satelight.yaml"
+    model = build_from_cfg(yaml.safe_load(Path(cfg_path).read_text())["model"])
     print(model.__class__.__name__, f"{count_params(model):,} params")
