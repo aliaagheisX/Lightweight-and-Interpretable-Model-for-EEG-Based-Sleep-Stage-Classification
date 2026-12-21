@@ -85,32 +85,27 @@ fig.savefig(OUT / "stage1_val_loss.pdf")
 stage2 = Results.aggregate({  # same Stage-1 model + frozen k=5 head, all seeds
     NAMES[PAPER]: [EXP / "stage_2/00-frozen-k-sweep/seed_42/k_5"] + [EXP / f"stage_2/03-frozen-seeds/seed_{s}/k_5" for s in (0, 1710)],
     NAMES[OURS]: [EXP / f"stage_2/07-frozen-attn-pool-128/seed_{s}/k_5" for s in (42, 0, 1710)]})
-fig, ax = plt.subplots(figsize=(7, 4))
+fig, ax = plt.subplots(figsize=(9, 4))
 points = [(r["params"], 100 * r["mean"]["mf1"]) for r in results.values()]
 front = sorted(p for p in points if not any(q[0] <= p[0] and q[1] > p[1] for q in points))
 ax.step([p[0] for p in front], [p[1] for p in front], where="post", color="0.6", lw=1, ls=":", label="Pareto front (Stage 1)")
-seen = []  # params already labelled: a second point with the same size gets its label shifted down
-for name, r in results.items():
-    new = name in NEW_ARCH
-    ax.errorbar(r["params"], 100 * r["mean"]["mf1"], yerr=100 * r["std"]["mf1"], fmt="o", ms=6 if new else 5, capsize=2,
-                color="tab:red" if new else ("k" if name == NAMES[PAPER] else "tab:blue"))
-    ax.annotate(plain(name), (r["params"], 100 * r["mean"]["mf1"]), fontsize=6, xytext=(4, 3 - 9 * seen.count(r["params"])), textcoords="offset points")
-    seen.append(r["params"])
+colors = plt.cm.tab20(np.linspace(0, 1, len(results)))  # one colour per variant, named in the legend (labels on points overlap)
+for color, (name, r) in zip(colors, results.items()):
+    ax.errorbar(r["params"], 100 * r["mean"]["mf1"], yerr=100 * r["std"]["mf1"], fmt="D" if name in NEW_ARCH else "o", ms=6,
+                capsize=2, color=color, mec="k", mew=0.5, label=plain(name) + (f" ({r['n']} seeds)" if r["n"] > 1 else ""))
 for name, r in stage2.items():
-    ax.errorbar(r["params"], 100 * r["mean"]["mf1"], yerr=100 * r["std"]["mf1"], fmt="s", mfc="none", ms=7, capsize=2,
-                color="tab:red" if name in NEW_ARCH else "k")
-    ax.annotate(f"+ Stage 2 (k=5)", (r["params"], 100 * r["mean"]["mf1"]), fontsize=6, xytext=(4, 3), textcoords="offset points")
+    ax.errorbar(r["params"], 100 * r["mean"]["mf1"], yerr=100 * r["std"]["mf1"], fmt="s", mfc="none", ms=8, capsize=2,
+                color="tab:red" if name in NEW_ARCH else "k", label=f"{plain(name)} + frozen Stage 2, k=5")
 paper, ours = results[NAMES[PAPER]], results[NAMES[OURS]]
 ax.annotate("", xy=(ours["params"], 100 * ours["mean"]["mf1"]), xytext=(paper["params"], 100 * paper["mean"]["mf1"]),
-            arrowprops=dict(arrowstyle="->", color="tab:red", lw=1.2))
-ax.plot([], [], "o", color="tab:blue", label="paper architecture (variants)")
-ax.plot([], [], "o", color="tab:red", label="new architecture (pooling)")
-ax.plot([], [], "s", mfc="none", color="0.3", label="+ frozen Stage 2, k=5")
+            arrowprops=dict(arrowstyle="->", color="tab:red", lw=1.5))
+for r, text in [(paper, "paper"), (ours, "ours")]:
+    ax.annotate(text, (r["params"], 100 * r["mean"]["mf1"]), xytext=(0, -14), textcoords="offset points", ha="center", fontsize=8, weight="bold")
 ax.set(xscale="log", xlabel="Parameters (log)", ylabel="Validation MF1 (%)",
        title=f"paper {paper['params'] / 1e3:.0f}k -> ours {ours['params'] / 1e3:.0f}k: "
              f"{100 * (ours['params'] / paper['params'] - 1):+.0f}% params, {100 * (ours['mean']['mf1'] - paper['mean']['mf1']):+.1f} MF1")
 ax.grid(alpha=0.3, which="both")
-ax.legend(fontsize=7, loc="lower right")
+ax.legend(fontsize=7, loc="center left", bbox_to_anchor=(1.01, 0.5), title="o paper architecture, ◆ new", title_fontsize=7)
 fig.tight_layout()
 fig.savefig(OUT / "pareto.pdf")
 
