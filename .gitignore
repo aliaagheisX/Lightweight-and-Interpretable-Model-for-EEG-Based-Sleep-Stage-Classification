@@ -1,0 +1,55 @@
+# Data (Sleep-EDF .edf files, preprocessed .npz) and caches
+data/
+*.npz
+joblib/
+.joblib_cache/
+cachedir/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Model checkpoints and run outputs
+*.pt
+*.pth
+*.ckpt
+runs/
+outputs/
+logs/
+wandb/
+lightning_logs/
+
+# LaTeX build artifacts (report .tex and .pdf stay tracked)
+docs/report/*.aux
+docs/report/*.log
+docs/report/*.out
+docs/report/*.toc
+docs/report/*.lof
+docs/report/*.lot
+docs/report/*.bbl
+docs/report/*.blg
+docs/report/*.fdb_latexmk
+docs/report/*.fls
+docs/report/*.synctex.gz
+
+# Editor / OS (keep shared .vscode/settings.json)
+.vscode/*
+!.vscode/settings.json
+.idea/
+.DS_Store
+
+# Secrets / local settings
+.env
+.claude/settings.local.json

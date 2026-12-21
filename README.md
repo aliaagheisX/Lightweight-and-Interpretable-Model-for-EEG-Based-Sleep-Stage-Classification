@@ -23,7 +23,8 @@
     ├── stage2_frozen.py
     ├── stage2_finetune.py
     ├── summarize.py
-    └── plot_stage1.py
+    ├── plot_stage1.py
+    └── plot_stage2.py
 ```
 
 ## Commands
@@ -45,6 +46,7 @@ python -m src.stage2_finetune experiments/stage_2/02-finetune/config.yaml
 # 5. results table + report figures
 python -m src.summarize
 python -m src.plot_stage1
+python -m src.plot_stage2
 ```
 
 ## TODO
