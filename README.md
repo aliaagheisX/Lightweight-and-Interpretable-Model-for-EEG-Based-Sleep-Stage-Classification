@@ -22,6 +22,7 @@
     ├── stage2/               # dataset.py (k-epoch windows, chunks), utils.py
     ├── stage2_frozen.py
     ├── stage2_finetune.py
+    ├── xai/                  # explainer.py (attention, IG, occlusion), band_ablation.py, faithfulness.py, sanity.py
     ├── summarize.py
     ├── plot_stage1.py
     └── plot_stage2.py
@@ -47,6 +48,9 @@ python -m src.stage2_finetune experiments/stage_2/02-finetune/config.yaml
 python -m src.summarize
 python -m src.plot_stage1
 python -m src.plot_stage2
+
+# 6. explainability (band removal, deletion faithfulness, sanity check)
+bash scripts/run_xai.sh
 ```
 
 ## TODO

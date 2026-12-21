@@ -1,0 +1,22 @@
+# Written by Claude Opus 5.5 (claude-opus-5-5). User prompt: "Yes lets write code install libs and queue expirements" (XAI)
+# Experiment 1: remove one EEG band, how much does p(true class) drop? Run: python -m src.xai.band_ablation experiments/xai/00-band-ablation/config.yaml
+run:
+  name: xai/00-band-ablation
+  output_dir: experiments
+  device: cuda
+
+models:   # name -> Stage-1 run (best.pt + config.yaml); data = its val split
+  paper: experiments/00-train-stage1-self-attn/seed_42     # 474k, flatten
+  pool-128d: experiments/06-pooling/attn-feat128/seed_42   # 237k, attention pooling
+  width-8: experiments/07-width/w8-f64/seed_42             # 18.5k, attention pooling, width 8
+
+bands:            # Hz, zero-phase Butterworth band-stop on the time signal (spectrum recomputed)
+  delta: [0.5, 4]     # N3 slow waves
+  theta: [4, 8]       # N1, REM
+  alpha: [8, 12]      # relaxed wake
+  sigma: [12, 16]     # N2 spindles
+  beta: [16, 24.5]    # wake / arousal (24.5: below Nyquist 25)
+filter_order: 4
+
+eval:
+  batch_size: 1024

@@ -1,0 +1,29 @@
+# Written by Claude Opus 5.5 (claude-opus-5-5). User prompt: "Yes lets write code install libs and queue expirements" (XAI)
+# Experiment 3: sanity check (Adebayo 2018), cascading weight randomisation from the top.
+# Run: python -m src.xai.sanity experiments/xai/02-sanity/config.yaml
+run:
+  name: xai/02-sanity
+  output_dir: experiments
+  device: cuda
+
+models:   # name -> Stage-1 run (best.pt + config.yaml); data = its val split
+  paper: experiments/00-train-stage1-self-attn/seed_42     # 474k, flatten
+  pool-128d: experiments/06-pooling/attn-feat128/seed_42   # 237k, attention pooling
+  width-8: experiments/07-width/w8-f64/seed_42             # 18.5k, attention pooling, width 8
+
+explain:
+  methods: [attention, ig]
+  n_per_class: 100
+  seed: 0
+  batch_size: 100
+  segment_time: 25
+  segment_freq: 15
+  ig_steps: 32
+
+cascade:          # stage -> module-name prefixes re-initialised at that stage (cumulative)
+  fc2: [fc2]
+  fc1: [fc1, time.pool, freq.pool]
+  block 3: [time.blocks.2, freq.blocks.2]
+  block 2: [time.blocks.1, freq.blocks.1]
+  block 1: [time.blocks.0, freq.blocks.0]
+  convs: [time.conv, time.depthwise, freq.conv, freq.depthwise]

@@ -1,0 +1,22 @@
+# Written by Claude Opus 5.5 (claude-opus-5-5). User prompt: "Yes lets write code install libs and queue expirements" (XAI)
+# Experiment 2: is attention a faithful explanation? Deletion curves + AOPC vs IG / occlusion / random.
+# Run: python -m src.xai.faithfulness experiments/xai/01-faithfulness/config.yaml
+run:
+  name: xai/01-faithfulness
+  output_dir: experiments
+  device: cuda
+
+models:   # name -> Stage-1 run (best.pt + config.yaml); data = its val split
+  paper: experiments/00-train-stage1-self-attn/seed_42     # 474k, flatten
+  pool-128d: experiments/06-pooling/attn-feat128/seed_42   # 237k, attention pooling
+  width-8: experiments/07-width/w8-f64/seed_42             # 18.5k, attention pooling, width 8
+
+explain:
+  methods: [attention, ig, occlusion, random]
+  n_per_class: 200      # correctly classified val epochs per class (1000 per model)
+  seed: 0
+  batch_size: 100
+  segment_time: 25      # 0.5 s at 50 Hz -> 60 segments
+  segment_freq: 15      # 0.5 Hz at 1/30 Hz -> 50 segments
+  ig_steps: 32
+  n_fractions: 11       # 0, 10, ..., 100 % of segments deleted

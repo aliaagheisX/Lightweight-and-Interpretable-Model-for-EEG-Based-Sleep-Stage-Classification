@@ -1,0 +1,85 @@
+model,stage,method,input,spearman
+paper,trained,attention,time,1.0
+paper,trained,attention,freq,1.0
+paper,trained,ig,time,1.0
+paper,trained,ig,freq,1.0
+paper,fc2,attention,time,1.0
+paper,fc2,attention,freq,1.0
+paper,fc2,ig,time,0.7676432132720947
+paper,fc2,ig,freq,0.6194004416465759
+paper,fc1,attention,time,1.0
+paper,fc1,attention,freq,1.0
+paper,fc1,ig,time,0.7297636270523071
+paper,fc1,ig,freq,0.7124688625335693
+paper,block 3,attention,time,1.0
+paper,block 3,attention,freq,1.0
+paper,block 3,ig,time,0.7139207124710083
+paper,block 3,ig,freq,0.589989960193634
+paper,block 2,attention,time,1.0
+paper,block 2,attention,freq,1.0
+paper,block 2,ig,time,0.5992137789726257
+paper,block 2,ig,freq,0.46781662106513977
+paper,block 1,attention,time,-0.45073434710502625
+paper,block 1,attention,freq,-0.1580202728509903
+paper,block 1,ig,time,0.5612290501594543
+paper,block 1,ig,freq,0.18066959083080292
+paper,convs,attention,time,-0.43150588870048523
+paper,convs,attention,freq,-0.3242915868759155
+paper,convs,ig,time,0.5748825669288635
+paper,convs,ig,freq,0.18970930576324463
+pool-128d,trained,attention,time,1.0
+pool-128d,trained,attention,freq,1.0
+pool-128d,trained,ig,time,1.0
+pool-128d,trained,ig,freq,0.9999998807907104
+pool-128d,fc2,attention,time,1.0
+pool-128d,fc2,attention,freq,1.0
+pool-128d,fc2,ig,time,0.8535632491111755
+pool-128d,fc2,ig,freq,0.8019568920135498
+pool-128d,fc1,attention,time,1.0
+pool-128d,fc1,attention,freq,1.0
+pool-128d,fc1,ig,time,0.8746415376663208
+pool-128d,fc1,ig,freq,0.7515480518341064
+pool-128d,block 3,attention,time,1.0
+pool-128d,block 3,attention,freq,1.0
+pool-128d,block 3,ig,time,0.8415936827659607
+pool-128d,block 3,ig,freq,0.6992177367210388
+pool-128d,block 2,attention,time,1.0
+pool-128d,block 2,attention,freq,1.0
+pool-128d,block 2,ig,time,0.691476583480835
+pool-128d,block 2,ig,freq,0.6629276275634766
+pool-128d,block 1,attention,time,-0.5524032115936279
+pool-128d,block 1,attention,freq,-0.6234399676322937
+pool-128d,block 1,ig,time,0.6568217873573303
+pool-128d,block 1,ig,freq,0.14401960372924805
+pool-128d,convs,attention,time,0.04113532602787018
+pool-128d,convs,attention,freq,0.8497610092163086
+pool-128d,convs,ig,time,0.5782079100608826
+pool-128d,convs,ig,freq,0.1837579905986786
+width-8,trained,attention,time,1.0
+width-8,trained,attention,freq,1.0
+width-8,trained,ig,time,1.0
+width-8,trained,ig,freq,1.0
+width-8,fc2,attention,time,1.0
+width-8,fc2,attention,freq,1.0
+width-8,fc2,ig,time,0.8135073781013489
+width-8,fc2,ig,freq,0.7971561551094055
+width-8,fc1,attention,time,1.0
+width-8,fc1,attention,freq,1.0
+width-8,fc1,ig,time,0.7545913457870483
+width-8,fc1,ig,freq,0.5669641494750977
+width-8,block 3,attention,time,1.0
+width-8,block 3,attention,freq,1.0
+width-8,block 3,ig,time,0.7890233397483826
+width-8,block 3,ig,freq,0.5487715601921082
+width-8,block 2,attention,time,1.0
+width-8,block 2,attention,freq,1.0
+width-8,block 2,ig,time,0.716217577457428
+width-8,block 2,ig,freq,0.5588428974151611
+width-8,block 1,attention,time,0.20224341750144958
+width-8,block 1,attention,freq,-0.03456749767065048
+width-8,block 1,ig,time,0.7477177381515503
+width-8,block 1,ig,freq,0.2654949426651001
+width-8,convs,attention,time,0.2982860803604126
+width-8,convs,attention,freq,0.014523507095873356
+width-8,convs,ig,time,0.6822357177734375
+width-8,convs,ig,freq,0.379344642162323
