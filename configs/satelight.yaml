@@ -10,7 +10,7 @@ data:
   val: data/processed/sleep_edf_78_val.npz       # early stopping + model selection; remove to use val_pct
   val_pct: 0.15     # only if val is not set: this fraction of train subjects (age-stratified)
   test: data/processed/sleep_edf_78_test.npz     # held-out, only evaluate.py --test opens it
-  z_score: false    # per-epoch z-score of x_time and x_freq (paper: none)
+  z_score: false    # false (paper) | epoch: each 30 s epoch | night: one mean/std per recording night
 
 model:
   m_blocks: 3       # attention blocks per branch (paper: 1, 2 or 3)

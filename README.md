@@ -18,7 +18,12 @@
     ├── evaluate.py
     ├── models.py
     ├── sleepedf.py
-    └── stage1_train.py
+    ├── stage1_train.py
+    ├── stage2/               # dataset.py (k-epoch windows, chunks), utils.py
+    ├── stage2_frozen.py
+    ├── stage2_finetune.py
+    ├── summarize.py
+    └── plot_stage1.py
 ```
 
 ## Commands
@@ -32,4 +37,17 @@ python -m src.stage1_train configs/satelight.yaml
 
 # 3. evaluate (add --test to open the held-out test set, once at the end)
 python -m src.evaluate configs/satelight.yaml --test
+
+# 4. stage 2: frozen Stage 1, k sweep (best k on val loss), then fine-tune Stage 1 at best k
+python -m src.stage2_frozen experiments/stage_2/00-frozen-k-sweep/config.yaml
+python -m src.stage2_finetune experiments/stage_2/02-finetune/config.yaml
+
+# 5. results table + report figures
+python -m src.summarize
+python -m src.plot_stage1
 ```
+
+## TODO
+
+- [ ] Stage 2: re-check the cached-train-feature bias (Stage-1 eval-mode accuracy on train vs val); if train is much higher, try cross-fitting
+

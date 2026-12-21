@@ -1,0 +1,23 @@
+# Written by Claude Opus 5.5 (claude-opus-5-5). User prompt: "inside experiements/stage_2/ add expirements folders with config"
+# Stage-2 experiment 5 (night-edge padding: skip = edge epochs keep the Stage-1 prediction). Run: python -m src.stage2_frozen experiments/stage_2/04-frozen-padding/skip.yaml
+run:
+  name: stage_2/04-frozen-padding/skip
+  output_dir: experiments
+  wandb_project: sleep-staging
+  seed: 42
+  device: cuda
+
+stage1_run: experiments/00-train-stage1-self-attn/seed_42   # Stage-1 model; data files + normalisation come from its config.yaml
+
+context:
+  k_values: [15]   # set to best k of 00-frozen-k-sweep (seed_42/best_k.json) once it has run; 15 = paper EDF-78
+  pad: skip            # edge | zeros | skip (skip: night edges keep the Stage-1 prediction)
+
+train:
+  batch_size: 32
+  max_epochs: 100
+  optimizer: {name: Adam, lr: 0.001, betas: [0.9, 0.999], eps: 1.0e-7}
+  early_stopping_patience: 5
+
+eval:
+  batch_size: 1024
