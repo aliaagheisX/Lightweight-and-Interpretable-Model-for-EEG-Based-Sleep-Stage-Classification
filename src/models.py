@@ -5,6 +5,8 @@
 # "create new constants.py with those and make dataset use it and models" (fs/n_time/n_freq/n_classes -> constants.py);
 # "should be build_from_cfg(that take model config)" (build_model -> build_from_cfg(model_cfg));
 # "let's make them all configurable with defaults current behaviour" "add config in model to use only time only freq and both the default is both" (branches)
+# "Go with your recommendation And delete model yes" (pool: flatten (paper) | mean | attn per branch; ContextModel removed,
+# Stage 2 lives in src/stage2_frozen.py / src/stage2_finetune.py)
 #
 # Our reading of ambiguous parts of Fig. 1 (no official code found), chosen because it matches the paper's
 # 4.7e5 parameters and the ~1.8x increase at 100 Hz:
@@ -21,7 +23,7 @@ import torch.nn as nn
 import torch.nn.functional as F
 import yaml
 
-from src.attention import ATTENTION_REGISTRY
+from src.attention import ATTENTION_REGISTRY, AttnPool
 from src.constants import DATA_SAMPLE_FREQ, DATA_N_TIME, DATA_N_FREQ, N_CLASSES
 
 
@@ -53,9 +55,11 @@ class Block(nn.Module):
 class Branch(nn.Module):
     """One input branch (time or frequency) of Fig. 1."""
 
-    def __init__(self, fs, m_blocks, attention, attention_kwargs, dropout, fc_residual):
+    def __init__(self, fs, m_blocks, attention, attention_kwargs, dropout, fc_residual, pool):
         super().__init__()
         k = fs // 2
+        # AttnPool only built when used: building it draws random init and would change the paper model's seeds
+        self.pool = AttnPool(32 * (m_blocks + 1)) if pool == "attn" else {"flatten": nn.Flatten(1), "mean": lambda x: x.mean(2)}[pool]
         self.conv = nn.Conv1d(1, 16, k, padding="same")
         self.depthwise = nn.Conv1d(16, 32, k, padding="same", groups=16)
         self.bn, self.drop = bn(32), nn.Dropout(dropout)
@@ -63,17 +67,18 @@ class Branch(nn.Module):
 
     def forward(self, x):  # x: (B, 1, L)
         x = F.avg_pool1d(self.drop(F.relu(self.bn(self.depthwise(self.conv(x))))), 4)
-        return self.blocks(x).flatten(1)
+        return self.pool(self.blocks(x))
 
 
 class EpochModel(nn.Module):
     """Fig. 1: time branch + frequency branch -> FC 300 -> FC 5 (logits; softmax is in the loss)."""
 
-    def __init__(self, attention, attention_kwargs=None, m_blocks=3, dropout=0.2, fc_residual=False, feat_dim=300, branches="both"):
+    def __init__(self, attention, attention_kwargs=None, m_blocks=3, dropout=0.2, fc_residual=False, feat_dim=300, branches="both", pool="flatten"):
         """attention: class from ATTENTION_REGISTRY, built as attention(channels, **attention_kwargs)
-        branches: both | time | freq (time/freq = paper Table 4 ablations; the unused input is ignored)"""
+        branches: both | time | freq (time/freq = paper Table 4 ablations; the unused input is ignored)
+        pool: flatten (paper, -> fc1 holds 57% of params) | mean | attn, applied to each branch output (B, C, L) -> (B, C)"""
         super().__init__()
-        args = (DATA_SAMPLE_FREQ, m_blocks, attention, attention_kwargs or {}, dropout, fc_residual)
+        args = (DATA_SAMPLE_FREQ, m_blocks, attention, attention_kwargs or {}, dropout, fc_residual, pool)
         self.time = Branch(*args) if branches in ("both", "time") else None
         self.freq = Branch(*args) if branches in ("both", "freq") else None
         with torch.no_grad():
@@ -84,37 +89,15 @@ class EpochModel(nn.Module):
     def branch_outputs(self, x_time, x_freq):  # flattened outputs of the enabled branches, concatenated
         return torch.cat([branch(x) for branch, x in [(self.time, x_time), (self.freq, x_freq)] if branch is not None], dim=1)
 
-    def features(self, x_time, x_freq):  # -> (B, 300), used by the context model
+    def features(self, x_time, x_freq):  # -> (B, feat_dim), used by Stage 2
         return self.fc1(self.branch_outputs(x_time, x_freq))
 
     def forward(self, x_time, x_freq):
         return self.fc2(self.features(x_time, x_freq))
 
 
-class ContextModel(nn.Module):
-    """Fig. 2: pretrained EpochModel on k consecutive epochs -> concat (300*k) -> FC 5 for the center epoch."""
-
-    def __init__(self, epoch_model, k=15, freeze=True):
-        super().__init__()
-        self.epoch_model, self.k, self.freeze = epoch_model, k, freeze
-        if freeze:
-            self.epoch_model.requires_grad_(False)
-        self.fc = nn.Linear(epoch_model.fc1.out_features * k, N_CLASSES)
-
-    def train(self, mode=True):  # frozen epoch model stays in eval mode (BN stats, no dropout)
-        super().train(mode)
-        if self.freeze:
-            self.epoch_model.eval()
-        return self
-
-    def forward(self, x_time, x_freq):  # x_time: (B, k, 1, 1500), x_freq: (B, k, 1, 750)
-        B = x_time.shape[0]
-        f = self.epoch_model.features(x_time.flatten(0, 1), x_freq.flatten(0, 1))
-        return self.fc(f.view(B, -1))
-
-
 def build_from_cfg(model_cfg) -> EpochModel:
-    """model_cfg: the `model:` section of the YAML -> EpochModel (stage 2 wraps it in ContextModel)."""
+    """model_cfg: the `model:` section of the YAML -> EpochModel."""
     model_cfg = dict(model_cfg)
     model_cfg["attention"] = ATTENTION_REGISTRY[model_cfg["attention"]]
     return EpochModel(**model_cfg)

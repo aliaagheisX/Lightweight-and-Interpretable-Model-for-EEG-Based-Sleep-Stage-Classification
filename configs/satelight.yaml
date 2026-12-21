@@ -19,6 +19,7 @@ model:
   dropout: 0.2
   fc_residual: false
   feat_dim: 300
+  pool: flatten     # flatten (paper) | mean | attn: pooling of each branch output before fc1
   branches: both    # both | time | freq (paper Table 4 ablations)
 
 train:

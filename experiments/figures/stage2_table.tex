@@ -7,14 +7,15 @@ Model & ACC (\%) & MF1 (\%) & $\kappa$ & W & N1 & N2 & N3 & REM \\
 \midrule
 Stage 1 only (paper model) & 81.4 & 75.8 & 0.739 & 0.909 & 0.389 & 0.861 & 0.864 & 0.766 \\
 \midrule
-Frozen, $k{=}5$ (best $k$ on val) & \textbf{83.9} & 78.3 & 0.774 & \textbf{0.925} & 0.402 & 0.876 & 0.858 & 0.857 \\
+Frozen, $k{=}5$ (best $k$ on val) & 83.9 & 78.3 & 0.774 & \textbf{0.925} & 0.402 & 0.876 & 0.858 & 0.857 \\
 Frozen, $k{=}15$ (paper EDF-78) & 83.2 & 77.8 & 0.764 & 0.915 & 0.451 & 0.872 & 0.790 & 0.862 \\
 Fine-tuned Stage 1, $k{=}5$ & 83.5 & 79.8 & 0.772 & 0.923 & \textbf{0.485} & 0.869 & 0.859 & 0.854 \\
-Frozen time branch only, $k{=}15$ & 83.8 & 79.3 & \textbf{0.774} & 0.919 & 0.461 & \textbf{0.878} & 0.850 & 0.857 \\
+Frozen attention-pooled 128-d Stage 1 (237k), $k{=}5$ & \textbf{84.1} & 79.7 & \textbf{0.778} & 0.920 & 0.454 & \textbf{0.878} & \textbf{0.867} & 0.867 \\
+Frozen time branch only, $k{=}15$ & 83.8 & 79.3 & 0.774 & 0.919 & 0.461 & 0.878 & 0.850 & 0.857 \\
 Frozen frequency branch only, $k{=}15$ & 79.6 & 74.5 & 0.715 & 0.843 & 0.381 & 0.866 & 0.822 & 0.812 \\
 Frozen, zero padding, $k{=}15$ & 83.3 & 77.9 & 0.766 & 0.916 & 0.451 & 0.872 & 0.794 & 0.864 \\
 Frozen, skip edges, $k{=}15$ & 82.8 & 78.4 & 0.760 & 0.916 & 0.452 & 0.865 & 0.835 & 0.850 \\
-Frozen multi-head attention, $k{=}15$ & 83.6 & \textbf{79.9} & 0.773 & 0.913 & 0.466 & 0.868 & \textbf{0.866} & \textbf{0.882} \\
+Frozen multi-head attention, $k{=}15$ & 83.6 & \textbf{79.9} & 0.773 & 0.913 & 0.466 & 0.868 & 0.866 & \textbf{0.882} \\
 Frozen per-night z-score, $k{=}15$ & 82.2 & 75.0 & 0.748 & 0.917 & 0.397 & 0.860 & 0.730 & 0.846 \\
 \bottomrule
 \end{tabular}

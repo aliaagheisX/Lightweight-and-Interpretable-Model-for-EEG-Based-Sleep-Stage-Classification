@@ -27,6 +27,7 @@ ROWS = {  # report name -> run folder holding metrics.json + val_preds.npz, in r
     rf"Frozen, $k{{=}}{BEST_K}$ (best $k$ on val)": SWEEP / f"k_{BEST_K}",
     r"Frozen, $k{=}15$ (paper EDF-78)": SWEEP / "k_15",
     rf"Fine-tuned Stage 1, $k{{=}}{BEST_K}$": S2 / "02-finetune/seed_42",
+    rf"Frozen attention-pooled 128-d Stage 1 (237k), $k{{=}}{BEST_K}$": S2 / f"07-frozen-attn-pool-128/seed_42/k_{BEST_K}",
     r"Frozen time branch only, $k{=}15$": S2 / "01-frozen-branches/time-only/seed_42/k_15",
     r"Frozen frequency branch only, $k{=}15$": S2 / "01-frozen-branches/freq-only/seed_42/k_15",
     r"Frozen, zero padding, $k{=}15$": S2 / "04-frozen-padding/zeros/seed_42/k_15",

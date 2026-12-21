@@ -32,6 +32,9 @@ NAMES = {  # experiment folder -> report name, in report order (related rows tog
     "03-m-blocks/m2": r"$m{=}2$ attention blocks",
     "04-z-score": r"Per-epoch z-score input",
     "05-z-score-night": r"Per-night z-score input",
+    "06-pooling/mean": r"Mean pooling (no flatten)",
+    "06-pooling/attn": r"Attention pooling (no flatten)",
+    "06-pooling/attn-feat128": r"Attention pooling, 128-d features",
 }
 METRICS = ["acc", "mf1", "kappa"] + [f"f1_{c}" for c in CLASS_NAMES]
 

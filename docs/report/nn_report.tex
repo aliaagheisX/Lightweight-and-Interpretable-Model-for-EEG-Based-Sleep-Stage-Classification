@@ -229,7 +229,9 @@ label~\cite{ito2025satelight}.
 \begin{itemize}[leftmargin=*]
     \item Subject-wise split (age-stratified): train 53 / validation 9 / test 16 subjects (136{,}862 / 19{,}925 / held-out epochs).
     \item Adam (lr $10^{-3}$, $\beta = (0.9, 0.999)$, $\epsilon = 10^{-7}$), batch 32, cross-entropy, early stopping on validation loss (patience 5).
-    \item All results on the validation split, seed 42 (attention models also seeds 0, 1710); bold = best per column.
+    \item Pooling: each branch output (128 channels) pooled over positions (mean or attention) instead of flattened $\rightarrow$ FC 1 shrinks from 269k to 77k (300-d) or 33k (128-d) parameters.
+    \item 3 seeds (42, 0, 1710), ACC / MF1 / $\kappa$: paper model $80.5{\pm}0.8$ / $74.8{\pm}1.1$ / $0.727{\pm}0.011$ vs.\ attention pooling 128-d (237k) $80.6{\pm}0.3$ / $75.0{\pm}0.8$ / $0.729{\pm}0.003$.
+    \item All results on the validation split, seed 42 (attention and pooling 128-d models also seeds 0, 1710); bold = best per column.
 \end{itemize}
 
 \begin{table}[h]
@@ -280,6 +282,7 @@ label~\cite{ito2025satelight}.
     \item Night edges: edge padding (repeat the first / last epoch) unless stated.
     \item $k$ chosen by lowest validation loss: $k{=}5$. Ablations ran at $k{=}15$ (paper EDF-78) before the sweep finished.
     \item Stage-1 accuracy (eval mode) train 82.5\% vs val 81.4\% $\rightarrow$ small cached-feature bias.
+    \item Attention pooling 128-d Stage 1 + frozen head, $k{=}5$, 3 seeds: ACC $84.0{\pm}0.6$, MF1 $79.3{\pm}0.7$, $\kappa$ $0.776{\pm}0.009$, N1 F1 $0.453{\pm}0.001$.
 \end{itemize}
 
 \begin{table}[h]

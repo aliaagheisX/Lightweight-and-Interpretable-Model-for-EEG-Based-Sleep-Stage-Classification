@@ -1,0 +1,23 @@
+# Written by Claude Opus 5.5 (claude-opus-5-5). User prompt: "Let's do this" (frozen Stage 2 at k=5 on attention pooling 128-d, seed 1710)
+# Do 128-d pooled features keep the context gain? Run: python -m src.stage2_frozen experiments/stage_2/07-frozen-attn-pool-128/config.yaml
+run:
+  name: stage_2/07-frozen-attn-pool-128
+  output_dir: experiments
+  wandb_project: sleep-staging
+  seed: 1710
+  device: cuda
+
+stage1_run: experiments/06-pooling/attn-feat128/seed_1710   # Stage-1 model; data files + normalisation come from its config.yaml
+
+context:
+  k_values: [5]    # best k of 00-frozen-k-sweep (paper model)
+  pad: edge            # edge | zeros | skip (skip: night edges keep the Stage-1 prediction)
+
+train:
+  batch_size: 32
+  max_epochs: 100
+  optimizer: {name: Adam, lr: 0.001, betas: [0.9, 0.999], eps: 1.0e-7}
+  early_stopping_patience: 5
+
+eval:
+  batch_size: 1024
