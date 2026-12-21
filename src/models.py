@@ -7,6 +7,7 @@
 # "let's make them all configurable with defaults current behaviour" "add config in model to use only time only freq and both the default is both" (branches)
 # "Go with your recommendation And delete model yes" (pool: flatten (paper) | mean | attn per branch; ContextModel removed,
 # Stage 2 lives in src/stage2_frozen.py / src/stage2_finetune.py)
+# "yes continue on two to options" (width: base channels, paper 32; block i has width*i channels)
 #
 # Our reading of ambiguous parts of Fig. 1 (no official code found), chosen because it matches the paper's
 # 4.7e5 parameters and the ~1.8x increase at 100 Hz:
@@ -34,13 +35,13 @@ def bn(c):
 class Block(nn.Module):
     """attention -> BN -> dropout -> concat input -> dense -> BN -> ReLU -> dropout -> avgpool/4"""
 
-    def __init__(self, i, attention, attention_kwargs, dropout, fc_residual):
+    def __init__(self, i, width, attention, attention_kwargs, dropout, fc_residual):
         super().__init__()
-        c = 32 * i
+        c = width * i
         self.attn = attention(c, **attention_kwargs)
-        self.bn1, self.bn2 = bn(c), bn(32 * (i + 1))
-        self.fc = nn.Linear(2 * c, 32 * (i + 1))
-        self.skip = nn.Linear(2 * c, 32 * (i + 1)) if fc_residual else None
+        self.bn1, self.bn2 = bn(c), bn(width * (i + 1))
+        self.fc = nn.Linear(2 * c, width * (i + 1))
+        self.skip = nn.Linear(2 * c, width * (i + 1)) if fc_residual else None
         self.drop = nn.Dropout(dropout)
 
     def forward(self, x):  # x: (B, C, L)
@@ -55,15 +56,15 @@ class Block(nn.Module):
 class Branch(nn.Module):
     """One input branch (time or frequency) of Fig. 1."""
 
-    def __init__(self, fs, m_blocks, attention, attention_kwargs, dropout, fc_residual, pool):
+    def __init__(self, fs, width, m_blocks, attention, attention_kwargs, dropout, fc_residual, pool):
         super().__init__()
         k = fs // 2
         # AttnPool only built when used: building it draws random init and would change the paper model's seeds
-        self.pool = AttnPool(32 * (m_blocks + 1)) if pool == "attn" else {"flatten": nn.Flatten(1), "mean": lambda x: x.mean(2)}[pool]
-        self.conv = nn.Conv1d(1, 16, k, padding="same")
-        self.depthwise = nn.Conv1d(16, 32, k, padding="same", groups=16)
-        self.bn, self.drop = bn(32), nn.Dropout(dropout)
-        self.blocks = nn.Sequential(*[Block(i, attention, attention_kwargs, dropout, fc_residual) for i in range(1, m_blocks + 1)])
+        self.pool = AttnPool(width * (m_blocks + 1)) if pool == "attn" else {"flatten": nn.Flatten(1), "mean": lambda x: x.mean(2)}[pool]
+        self.conv = nn.Conv1d(1, width // 2, k, padding="same")
+        self.depthwise = nn.Conv1d(width // 2, width, k, padding="same", groups=width // 2)
+        self.bn, self.drop = bn(width), nn.Dropout(dropout)
+        self.blocks = nn.Sequential(*[Block(i, width, attention, attention_kwargs, dropout, fc_residual) for i in range(1, m_blocks + 1)])
 
     def forward(self, x):  # x: (B, 1, L)
         x = F.avg_pool1d(self.drop(F.relu(self.bn(self.depthwise(self.conv(x))))), 4)
@@ -73,12 +74,13 @@ class Branch(nn.Module):
 class EpochModel(nn.Module):
     """Fig. 1: time branch + frequency branch -> FC 300 -> FC 5 (logits; softmax is in the loss)."""
 
-    def __init__(self, attention, attention_kwargs=None, m_blocks=3, dropout=0.2, fc_residual=False, feat_dim=300, branches="both", pool="flatten"):
+    def __init__(self, attention, attention_kwargs=None, m_blocks=3, dropout=0.2, fc_residual=False, feat_dim=300, branches="both", pool="flatten", width=32):
         """attention: class from ATTENTION_REGISTRY, built as attention(channels, **attention_kwargs)
         branches: both | time | freq (time/freq = paper Table 4 ablations; the unused input is ignored)
-        pool: flatten (paper, -> fc1 holds 57% of params) | mean | attn, applied to each branch output (B, C, L) -> (B, C)"""
+        pool: flatten (paper, -> fc1 holds 57% of params) | mean | attn, applied to each branch output (B, C, L) -> (B, C)
+        width: base channels (paper 32); block i has width*i channels, so attention + dense params scale ~ width^2"""
         super().__init__()
-        args = (DATA_SAMPLE_FREQ, m_blocks, attention, attention_kwargs or {}, dropout, fc_residual, pool)
+        args = (DATA_SAMPLE_FREQ, width, m_blocks, attention, attention_kwargs or {}, dropout, fc_residual, pool)
         self.time = Branch(*args) if branches in ("both", "time") else None
         self.freq = Branch(*args) if branches in ("both", "freq") else None
         with torch.no_grad():

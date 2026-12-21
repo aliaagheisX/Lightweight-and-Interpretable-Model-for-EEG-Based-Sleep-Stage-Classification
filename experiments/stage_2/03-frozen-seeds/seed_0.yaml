@@ -10,7 +10,7 @@ run:
 stage1_run: experiments/00-train-stage1-self-attn/seed_0   # Stage-1 model; data files + normalisation come from its config.yaml
 
 context:
-  k_values: [15]   # set to best k of 00-frozen-k-sweep (seed_42/best_k.json) once it has run; 15 = paper EDF-78
+  k_values: [5]    # best k of 00-frozen-k-sweep (seed_42/best_k.json)
   pad: edge            # edge | zeros | skip (skip: night edges keep the Stage-1 prediction)
 
 train:

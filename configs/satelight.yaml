@@ -20,6 +20,7 @@ model:
   fc_residual: false
   feat_dim: 300
   pool: flatten     # flatten (paper) | mean | attn: pooling of each branch output before fc1
+  width: 32        # base channels (paper 32); block i has width*i channels
   branches: both    # both | time | freq (paper Table 4 ablations)
 
 train:
