@@ -1,0 +1,25 @@
+# Written by Claude Opus 5.5 (claude-opus-5-5). User prompt: "should we run seed on stage2 Fine-tuned attention pooling 128-d, k=5
+# since it's our best model but dont have std" (copy of config.yaml with seed 0: Stage 1 + frozen 07 head of the same seed)
+run:
+  name: stage_2/08-finetune-attn-pool-128
+  output_dir: experiments
+  wandb_project: sleep-staging
+  seed: 0
+  device: cuda
+
+stage1_run: experiments/06-pooling/attn-feat128/seed_0   # Stage-1 model; data files + normalisation come from its config.yaml
+
+context:
+  k_from: experiments/stage_2/07-frozen-attn-pool-128/seed_0/best_k.json   # k=5 + frozen head of 07 (LP-FT init)
+  pad: edge            # edge | zeros | skip (skip: night edges keep the Stage-1 prediction)
+
+train:
+  chunk_len: 32       # window centres per step (consecutive epochs of one night), = paper batch 32
+  max_epochs: 100
+  optimizer: {name: Adam, betas: [0.9, 0.999], eps: 1.0e-7}
+  lr_stage1: 1.0e-4   # Stage 1 adapts slowly
+  lr_head: 1.0e-3     # head starts from the frozen sweep's best head
+  early_stopping_patience: 5
+
+eval:
+  batch_size: 1024

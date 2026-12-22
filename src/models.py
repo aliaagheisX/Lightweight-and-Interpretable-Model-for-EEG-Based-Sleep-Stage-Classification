@@ -8,6 +8,8 @@
 # "Go with your recommendation And delete model yes" (pool: flatten (paper) | mean | attn per branch; ContextModel removed,
 # Stage 2 lives in src/stage2_frozen.py / src/stage2_finetune.py)
 # "yes continue on two to options" (width: base channels, paper 32; block i has width*i channels)
+# "let's write model B" -> "okay write it and run expieremnts in queue" (freq_branch: cnn (paper) | bands = BandPower,
+# log relative band powers + log total power from the dB PSD -> BN -> Linear -> ReLU, ~130 params instead of ~180k)
 #
 # Our reading of ambiguous parts of Fig. 1 (no official code found), chosen because it matches the paper's
 # 4.7e5 parameters and the ~1.8x increase at 100 Hz:
@@ -25,7 +27,7 @@ import torch.nn.functional as F
 import yaml
 
 from src.attention import ATTENTION_REGISTRY, AttnPool
-from src.constants import DATA_SAMPLE_FREQ, DATA_N_TIME, DATA_N_FREQ, N_CLASSES
+from src.constants import DATA_EPOCH_LEN, DATA_SAMPLE_FREQ, DATA_N_TIME, DATA_N_FREQ, N_CLASSES
 
 
 def bn(c):
@@ -71,18 +73,39 @@ class Branch(nn.Module):
         return self.pool(self.blocks(x))
 
 
+class BandPower(nn.Module):
+    """x_freq (B, 1, 750) dB PSD (bin i = i / 30 Hz) -> [log relative power per band, log total power] -> BN -> Linear -> ReLU"""
+
+    def __init__(self, bands, hidden, dropout):
+        super().__init__()
+        bin_hz = torch.arange(DATA_N_FREQ) / DATA_EPOCH_LEN
+        masks = torch.stack([(bin_hz >= low) & (bin_hz < high) for low, high in bands.values()]).float()
+        self.register_buffer("masks", masks)           # (n_bands, 750)
+        self.register_buffer("total", masks.amax(0))   # union of bands = total-power range
+        self.net = nn.Sequential(bn(len(bands) + 1), nn.Linear(len(bands) + 1, hidden), nn.ReLU(), nn.Dropout(dropout))
+
+    def forward(self, x):  # x: (B, 1, 750) in dB
+        power = 10 ** (x[:, 0] / 10)
+        band, total = power @ self.masks.T, power @ self.total[:, None]
+        return self.net(torch.cat([torch.log(band / total + 1e-12), torch.log(total + 1e-12)], 1))
+
+
 class EpochModel(nn.Module):
     """Fig. 1: time branch + frequency branch -> FC 300 -> FC 5 (logits; softmax is in the loss)."""
 
-    def __init__(self, attention, attention_kwargs=None, m_blocks=3, dropout=0.2, fc_residual=False, feat_dim=300, branches="both", pool="flatten", width=32):
+    def __init__(self, attention, attention_kwargs=None, m_blocks=3, dropout=0.2, fc_residual=False, feat_dim=300, branches="both", pool="flatten", width=32,
+                 freq_branch="cnn", bands=None, band_hidden=16):
         """attention: class from ATTENTION_REGISTRY, built as attention(channels, **attention_kwargs)
         branches: both | time | freq (time/freq = paper Table 4 ablations; the unused input is ignored)
         pool: flatten (paper, -> fc1 holds 57% of params) | mean | attn, applied to each branch output (B, C, L) -> (B, C)
-        width: base channels (paper 32); block i has width*i channels, so attention + dense params scale ~ width^2"""
+        width: base channels (paper 32); block i has width*i channels, so attention + dense params scale ~ width^2
+        freq_branch: cnn (paper, same Branch as time) | bands (BandPower over `bands` {name: [low, high] Hz}, -> band_hidden)
+                     bands needs the raw dB spectrum (data.z_score false)"""
         super().__init__()
         args = (DATA_SAMPLE_FREQ, width, m_blocks, attention, attention_kwargs or {}, dropout, fc_residual, pool)
         self.time = Branch(*args) if branches in ("both", "time") else None
-        self.freq = Branch(*args) if branches in ("both", "freq") else None
+        freq = BandPower(bands, band_hidden, dropout) if freq_branch == "bands" else Branch(*args)
+        self.freq = freq if branches in ("both", "freq") else None
         with torch.no_grad():
             n_flat = self.branch_outputs(torch.zeros(2, 1, DATA_N_TIME), torch.zeros(2, 1, DATA_N_FREQ)).shape[1]
         self.fc1 = nn.Linear(n_flat, feat_dim)
@@ -115,3 +138,4 @@ if __name__ == "__main__":
     cfg_path = sys.argv[1] if len(sys.argv) > 1 else Path(__file__).parents[1] / "configs/satelight.yaml"
     model = build_from_cfg(yaml.safe_load(Path(cfg_path).read_text())["model"])
     print(model.__class__.__name__, f"{count_params(model):,} params")
+

@@ -5,21 +5,21 @@
 \cmidrule(lr){3-5}\cmidrule(lr){6-10}
 Model & Seeds & ACC (\%) & MF1 (\%) & $\kappa$ & W & N1 & N2 & N3 & REM & Params \\
 \midrule
-Stage 1 only (paper model) & 3 & 80.5{\scriptsize$\pm$0.8} & 74.8{\scriptsize$\pm$1.1} & 0.727{\scriptsize$\pm$0.011} & 0.902{\scriptsize$\pm$0.010} & 0.367{\scriptsize$\pm$0.032} & 0.861{\scriptsize$\pm$0.002} & 0.850{\scriptsize$\pm$0.017} & 0.762{\scriptsize$\pm$0.004} & 474k \\
+Stage 1 only (self-attention baseline) & 3 & 80.5{\scriptsize$\pm$0.8} & 74.8{\scriptsize$\pm$1.1} & 0.727{\scriptsize$\pm$0.011} & 0.902{\scriptsize$\pm$0.010} & 0.367{\scriptsize$\pm$0.032} & 0.861{\scriptsize$\pm$0.002} & 0.850{\scriptsize$\pm$0.017} & 0.762{\scriptsize$\pm$0.004} & 474k \\
 \midrule
 Frozen, $k{=}5$ (best $k$ on val) & 3 & 83.7{\scriptsize$\pm$0.3} & 79.3{\scriptsize$\pm$0.8} & 0.772{\scriptsize$\pm$0.003} & 0.923{\scriptsize$\pm$0.002} & 0.443{\scriptsize$\pm$0.037} & 0.874{\scriptsize$\pm$0.004} & 0.865{\scriptsize$\pm$0.006} & 0.859{\scriptsize$\pm$0.004} & 481k \\
-Frozen, $k{=}15$ (paper EDF-78) & 1 & 83.2 & 77.8 & 0.764 & 0.915 & 0.451 & 0.872 & 0.790 & 0.862 & 496k \\
-Fine-tuned Stage 1, $k{=}5$ & 1 & 83.5 & 79.8 & 0.772 & 0.923 & 0.485 & 0.869 & 0.859 & 0.854 & 481k \\
+Frozen, $k{=}15$ (reference setting) & 1 & 83.2 & 77.8 & 0.764 & 0.915 & 0.451 & 0.872 & 0.790 & 0.862 & 496k \\
+Fine-tuned Stage 1, $k{=}5$ & 1 & 83.5 & 79.8 & 0.772 & \textbf{0.923} & \textbf{0.485} & 0.869 & 0.859 & 0.854 & 481k \\
 Frozen time branch only, $k{=}15$ & 1 & 83.8 & 79.3 & 0.774 & 0.919 & 0.461 & 0.878 & 0.850 & 0.857 & 318k \\
 Frozen frequency branch only, $k{=}15$ & 1 & 79.6 & 74.5 & 0.715 & 0.843 & 0.381 & 0.866 & 0.822 & 0.812 & 203k \\
 Frozen, zero padding, $k{=}15$ & 1 & 83.3 & 77.9 & 0.766 & 0.916 & 0.451 & 0.872 & 0.794 & 0.864 & 496k \\
 Frozen, skip edges, $k{=}15$ & 1 & 82.8 & 78.4 & 0.760 & 0.916 & 0.452 & 0.865 & 0.835 & 0.850 & 496k \\
-Frozen multi-head attention, $k{=}15$ & 1 & 83.6 & 79.9 & 0.773 & 0.913 & 0.466 & 0.868 & 0.866 & \textbf{0.882} & 496k \\
+Frozen multi-head attention, $k{=}15$ & 1 & 83.6 & \textbf{79.9} & 0.773 & 0.913 & 0.466 & 0.868 & \textbf{0.866} & \textbf{0.882} & 496k \\
 Frozen per-night z-score, $k{=}15$ & 1 & 82.2 & 75.0 & 0.748 & 0.917 & 0.397 & 0.860 & 0.730 & 0.846 & 496k \\
 \midrule
 \multicolumn{11}{l}{\textit{New architecture: pooling instead of flatten}} \\
 Stage 1 only (attention pooling 128-d) & 3 & 80.6{\scriptsize$\pm$0.3} & 75.0{\scriptsize$\pm$0.8} & 0.729{\scriptsize$\pm$0.003} & 0.906{\scriptsize$\pm$0.002} & 0.372{\scriptsize$\pm$0.034} & 0.863{\scriptsize$\pm$0.003} & 0.844{\scriptsize$\pm$0.010} & 0.762{\scriptsize$\pm$0.013} & \textbf{237k} \\
-Frozen attention pooling 128-d, $k{=}5$ & 3 & 84.0{\scriptsize$\pm$0.6} & 79.3{\scriptsize$\pm$0.7} & 0.776{\scriptsize$\pm$0.008} & 0.921{\scriptsize$\pm$0.003} & 0.453{\scriptsize$\pm$0.001} & 0.878{\scriptsize$\pm$0.009} & 0.848{\scriptsize$\pm$0.023} & 0.862{\scriptsize$\pm$0.004} & \textbf{240k} \\
-Fine-tuned attention pooling 128-d, $k{=}5$ & 1 & \textbf{84.5} & \textbf{80.7} & \textbf{0.785} & \textbf{0.925} & \textbf{0.490} & \textbf{0.879} & \textbf{0.873} & 0.867 & \textbf{240k} \\
+Frozen attention pooling 128-d, $k{=}5$ & 3 & 84.0{\scriptsize$\pm$0.6} & 79.3{\scriptsize$\pm$0.7} & 0.776{\scriptsize$\pm$0.008} & 0.921{\scriptsize$\pm$0.003} & 0.453{\scriptsize$\pm$0.001} & \textbf{0.878}{\scriptsize$\pm$0.009} & 0.848{\scriptsize$\pm$0.023} & 0.862{\scriptsize$\pm$0.004} & \textbf{240k} \\
+Fine-tuned attention pooling 128-d, $k{=}5$ & 3 & \textbf{84.0}{\scriptsize$\pm$0.4} & 79.9{\scriptsize$\pm$0.7} & \textbf{0.778}{\scriptsize$\pm$0.006} & 0.923{\scriptsize$\pm$0.002} & 0.471{\scriptsize$\pm$0.016} & 0.877{\scriptsize$\pm$0.004} & 0.862{\scriptsize$\pm$0.016} & 0.862{\scriptsize$\pm$0.005} & \textbf{240k} \\
 \bottomrule
 \end{tabular}

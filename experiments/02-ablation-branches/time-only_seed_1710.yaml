@@ -1,0 +1,39 @@
+# Written by Claude Opus 5.5 (claude-opus-5-5). User prompt: "no, write two expirements and run them into queu like others"
+# (copy of time-only.yaml with seed 1710, to get mean ± std per class for the branch ablation) -> time-only/seed_1710/
+# Written by Claude Opus 5.5 (claude-opus-5-5). User prompt: "add config in model to use only time only freq and both
+# the default is both add another folder with two configs both self-attn one with time and second with freq only"
+# paper Table 4 ablation: time branch only -> experiments/02-ablation-branches/time-only/seed_42/
+run:
+  name: 02-ablation-branches/time-only
+  output_dir: experiments    # artifacts -> experiments/<name>/{fold_0..fold_9,final,eval}
+  wandb_project: sleep-staging
+  seed: 1710
+  device: cuda
+
+data:
+  train: data/processed/sleep_edf_78_train.npz
+  val: data/processed/sleep_edf_78_val.npz       # early stopping + model selection; remove to use val_pct
+  val_pct: 0.15     # only if val is not set: this fraction of train subjects (age-stratified)
+  test: data/processed/sleep_edf_78_test.npz     # held-out, only evaluate.py --test opens it
+
+model:
+  m_blocks: 3       # attention blocks per branch (paper: 1, 2 or 3)
+  attention: self-attn   # src/attention.py ATTENTION_REGISTRY: self-attn (paper) | multihead
+  attention_kwargs: {}   # multihead: {heads: 4}; channels 32/64/96 must be divisible by heads
+  dropout: 0.2
+  fc_residual: false
+  feat_dim: 300
+  branches: time    # both | time | freq
+
+train:
+  batch_size: 32
+  max_epochs: 100
+  optimizer:        # any torch.optim class name + its kwargs
+    name: Adam
+    lr: 0.001
+    betas: [0.9, 0.999]
+    eps: 1.0e-7
+  early_stopping_patience: 5
+
+eval:
+  batch_size: 1024  

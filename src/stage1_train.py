@@ -38,7 +38,9 @@ def fit(cfg: dict, train_dataset: SleepEDFDataset, val_dataset: SleepEDFDataset,
     batch_size, patience = train_cfg.get("batch_size", 32), train_cfg.get("early_stopping_patience", 5)
     
     model = build_from_cfg(cfg["model"]).to(device)
-    
+    # BandPower turns the dB spectrum back into power; z-scored spectra are not dB (Claude Opus 5.5, "okay write it and run expieremnts in queue")
+    assert not (cfg["model"].get("freq_branch") == "bands" and cfg["data"].get("z_score")), "freq_branch: bands needs data.z_score false"
+
     optimizer_cfg = dict(train_cfg["optimizer"])
     optimizer = getattr(torch.optim, optimizer_cfg.pop("name"))(model.parameters(), **optimizer_cfg)
     

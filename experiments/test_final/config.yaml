@@ -1,0 +1,30 @@
+# Written by Claude Opus 5.6 (claude-opus-5-6). User prompt: "spawn an agent that run models on test set (using gpu) make
+# it another terminal so I see tqdm"
+# Final models, fixed before the test set was opened. Test file, normalisation, k and padding come from each run itself.
+# python -m src.evaluate_test experiments/test_final/config.yaml val    -> check: reproduces the saved validation scores
+# python -m src.evaluate_test experiments/test_final/config.yaml test   -> held-out test set (once)
+output_dir: experiments/test_final
+device: cuda
+batch_size: 256
+
+models:   # report name -> one run per seed (42, 0, 1710)
+  Baseline, Stage 1 only:
+    - experiments/00-train-stage1-self-attn/seed_42
+    - experiments/00-train-stage1-self-attn/seed_0
+    - experiments/00-train-stage1-self-attn/seed_1710
+  Attention pooling 128-d, Stage 1 only:
+    - experiments/06-pooling/attn-feat128/seed_42
+    - experiments/06-pooling/attn-feat128/seed_0
+    - experiments/06-pooling/attn-feat128/seed_1710
+  Baseline, frozen, k=5:
+    - experiments/stage_2/00-frozen-k-sweep/seed_42/k_5
+    - experiments/stage_2/03-frozen-seeds/seed_0/k_5
+    - experiments/stage_2/03-frozen-seeds/seed_1710/k_5
+  Attention pooling 128-d, frozen, k=5:
+    - experiments/stage_2/07-frozen-attn-pool-128/seed_42/k_5
+    - experiments/stage_2/07-frozen-attn-pool-128/seed_0/k_5
+    - experiments/stage_2/07-frozen-attn-pool-128/seed_1710/k_5
+  Attention pooling 128-d, fine-tuned, k=5:
+    - experiments/stage_2/08-finetune-attn-pool-128/seed_42
+    - experiments/stage_2/08-finetune-attn-pool-128/seed_0
+    - experiments/stage_2/08-finetune-attn-pool-128/seed_1710

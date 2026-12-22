@@ -1,0 +1,153 @@
+% Written by Claude Opus 5.6 (claude-opus-5-6)
+% User prompt: "in latex can we draw baseline (paper) model in same fig we can mark the parts we played with and draw
+% how we changed them"; "we can remove input scaling, edge padding from diagram"
+% Left: baseline as implemented in src/models.py. Right: one panel per changed part. Units are mm.
+% \input from nn_report.tex (needs tikz + arrows.meta).
+
+\begin{figure}[p]
+\centering
+\begin{tikzpicture}[x=1mm, y=1mm, font=\scriptsize,
+    box/.style={draw=black!55, fill=black!4, rounded corners=1pt, align=center, inner sep=1pt, minimum width=27mm, minimum height=5.5mm},
+    varied/.style={box, draw=orange!85!black, fill=orange!22, thick},
+    old/.style={box, minimum width=0mm, inner xsep=4pt},
+    new/.style={old, draw=blue!60!black, fill=blue!8},
+    kept/.style={old, draw=green!45!black, fill=green!18, very thick},
+    cell/.style={draw=black!55, minimum size=3mm, inner sep=0pt},
+    flow/.style={-{Stealth[length=1.6mm]}, semithick},
+    change/.style={-{Stealth[length=2mm]}, thick, orange!85!black},
+    badge/.style={circle, fill=orange!85!black, text=white, font=\scriptsize\bfseries, inner sep=0pt, minimum size=4mm},
+    ttl/.style={anchor=west, font=\footnotesize\bfseries, inner sep=0pt},
+    sub/.style={font=\scriptsize, align=center, inner sep=0pt},
+]
+% panel{number}{top y}{height}{title}
+\newcommand{\panel}[4]{%
+    \draw[black!30, rounded corners=2pt] (66,#2) rectangle (143,#2-#3);
+    \node[badge] at (70,#2-4) {#1};
+    \node[ttl] at (74,#2-4) {#4};}
+
+% ===================== Left: baseline =====================
+\node[ttl, anchor=center] at (30,3) {Baseline (paper model)};
+\foreach \x/\name/\inp/\flat in {14/Time/{$1\times1500$, $\mu$V}/{$128\times5=640$}, 46/Frequency/{$1\times750$, dB}/{$128\times2=256$}} {
+    \node[varied] (head) at (\x,-5)   {\textbf{\name}};
+    \node[box] (in)   at (\x,-15)  {Input \inp};
+    \node[varied] (conv) at (\x,-27)  {Conv1D, 16 ch};
+    \node[varied] (dw)   at (\x,-32.5) {Depthwise, 32 ch};
+    \node[box]  (post) at (\x,-38)  {BN, ReLU, dropout};
+    \node[box]  (ap)   at (\x,-43.5) {AvgPool /4};
+    \node[varied] (att)  at (\x,-59)  {Self-attention\\1 head, $32i$ ch};
+    \node[box]  (bn)   at (\x,-66)  {BN, dropout};
+    \node[circle, draw, inner sep=0pt, minimum size=4.5mm] (cat) at (\x,-75) {c};
+    \node[varied] (fc)   at (\x,-84)  {FC $32(i{+}1)$};
+    \node[box]  (bnr)  at (\x,-89.5) {BN, ReLU, dropout};
+    \node[box]  (ap2)  at (\x,-95)  {AvgPool /4};
+    \node[varied] (flat) at (\x,-114) {Flatten\\\flat};
+    \draw[flow] (head) -- (in);
+    \draw[flow] (in) -- (conv);
+    \draw[flow] (ap) -- (att);
+    \draw[flow] (bn) -- (cat);
+    \draw[flow] (cat) -- (fc);
+    \draw[flow] (ap2) -- (flat);
+    \draw[flow] (\x,-52.5) -- ++(14.7,0) |- (cat);
+    \draw[flow] (flat.south) -- ++(0,-4) -| (30,-126);
+}
+\draw[orange!85!black, thick, dashed, rounded corners=2pt] (-1.5,-49.5) rectangle (62,-101.5);
+\node[inner sep=1pt] at (30,-104.5) {$\times\, m$ blocks, $m=3$};
+\node[box, minimum width=34mm]  (c)  at (30,-128.8) {Concatenate, 896};
+\node[varied, minimum width=34mm] (f1) at (30,-134.3) {FC 300 (epoch features)};
+\node[box, minimum width=34mm]  (f2) at (30,-145)   {FC 5, softmax};
+\draw[flow] (f1) -- (f2);
+\node[anchor=west, inner sep=2pt] at (47,-145) {Stage 1};
+% Stage 2
+\draw[orange!85!black, thick, dashed, rounded corners=2pt] (-1.5,-155) rectangle (62,-192);
+\node[anchor=west, font=\scriptsize\bfseries, inner sep=0pt] at (6,-159) {Stage 2: context};
+\foreach \j/\t in {0/{$t{-}7$}, 1/{$\cdots$}, 2/{$t$}, 3/{$\cdots$}, 4/{$t{+}7$}}
+    \node[box, minimum width=8.5mm] (e\j) at (11+9.5*\j,-166) {\t};
+\node[varied, minimum width=47mm] (s1) at (30,-174.5) {Stage 1 features, $k=15$ epochs};
+\foreach \j in {0,...,4} \draw[flow] (e\j) -- (e\j |- s1.north);
+\node[box, minimum width=47mm] (h) at (30,-185) {FC $300k \rightarrow 5$: stage of epoch $t$};
+\draw[flow] (s1) -- (h);
+\draw[flow, dashed] (f1.west) -- (2.5,-134.3) |- (s1.west);
+% badges on the baseline
+\foreach \n/\x/\y in {1/30/-5, 2/30/-29.7, 3/30/-59, 4/-1.5/-49.5, 5/30/-114, 6/50/-134.3, 7/-1.5/-155}
+    \node[badge] at (\x,\y) {\n};
+
+% ===================== Right: what we changed =====================
+\node[ttl, anchor=center] at (104.5,3) {What we changed};
+
+\panel{1}{0}{18}{Input branches}
+\node[old] (a) at (81,-11.5) {Time + Freq};
+\node[new] at (110,-11.5) {Time only};
+\node[new] at (130,-11.5) {Freq only};
+\draw[change] (a) -- (101,-11.5);
+
+\begin{scope}[yshift=17.1mm]
+\panel{2}{-41}{20}{Base width $w$ (block $i$ has $w\,i$ channels)}
+\foreach \x/\hh/\w/\s in {75/9/32/old, 106/4.5/16/new, 127/2.25/8/new} {
+    \node[\s, inner sep=0pt, minimum width=7mm, minimum height=\hh mm, anchor=south] at (\x,-59) {};
+    \node[anchor=west, inner sep=1pt] at (\x+4,-57) {$w=\w$};
+}
+\draw[change] (91,-54.5) -- (100,-54.5);
+\end{scope}
+
+\begin{scope}[yshift=13.7mm]
+\panel{3}{-63.5}{21}{Self-attention vs multi-head attention}
+\node[old] (a) at (82,-76) {Self-attention\\1 head};
+\foreach \j in {1,...,4} \node[new, minimum width=7mm, inner xsep=0pt] (h\j) at (100+8*\j,-73) {$h_{\j}$};
+\node[new, minimum width=31mm] at (120,-80) {Multi-head, 4 heads};
+\foreach \j in {1,...,4} \draw[flow] (h\j) -- (h\j |- 0,-77.2);
+\draw[change] (a) -- (102,-76);
+\end{scope}
+
+\begin{scope}[yshift=10.3mm]
+\panel{4}{-87}{18}{Number of blocks $m$}
+\foreach \x/\m/\s in {75/3/old, 106/2/new, 128/1/new}
+    \foreach \j in {1,...,\m} \node[\s, inner xsep=0pt, minimum width=5mm] at (\x+6*\j-6,-98.5) {\j};
+\draw[change] (92,-98.5) -- (101,-98.5);
+\end{scope}
+
+\begin{scope}[yshift=6.8mm]
+\panel{5}{-107.5}{38}{Branch output: pooling instead of flatten}
+% feature map C x L, one shade per position
+\foreach \c/\s in {0/10, 1/45, 2/25, 3/70, 4/15}
+    \foreach \r in {0,1,2} \node[cell, fill=blue!\s] at (71+3*\c,-119-3*\r) {};
+\node[sub] at (77,-128.8) {$C\times L$};
+\node[old] at (113,-116.8) {Flatten: $C\cdot L$ values};
+\node[new] at (113,-124.8) {Mean over $L$: $C$ values};
+\draw[flow] (85.5,-121) -- (93.5,-117);
+\draw[flow] (85.5,-122.5) -- (94.5,-124.8);
+% attention pooling
+\node[kept, minimum height=12.5mm, minimum width=72mm] at (104.5,-138) {};
+\node[anchor=west, font=\scriptsize\bfseries, inner sep=0pt] at (71,-134.8) {Attention pooling: $C$ values};
+\foreach \c/\s in {0/10, 1/45, 2/25, 3/70, 4/15} \node[cell, fill=orange!\s] at (121+3*\c,-134.8) {};
+\node[anchor=west, inner sep=0pt] at (71,-141) {$\alpha_l=\mathrm{softmax}_l(\mathbf{w}^{\!\top}\mathbf{x}_l+b)$, \quad output $\sum_l \alpha_l\,\mathbf{x}_l$};
+\draw[flow] (85.5,-124) -- (90,-131.5);
+\end{scope}
+
+\begin{scope}[yshift=3.4mm]
+\panel{6}{-148}{18}{Epoch feature size $d$}
+\node[old] (a) at (81,-159.5) {$d=300$};
+\node[kept] at (110,-159.5) {$d=128$};
+\node[new] at (130,-159.5) {$d=64$};
+\draw[change] (a) -- (102.5,-159.5);
+\end{scope}
+
+\panel{7}{-168.5}{23.5}{Stage 2 context}
+\node[old, align=center] (a) at (81,-181.5) {$k=15$\\$300k \rightarrow 5$};
+\node[kept, align=center] at (107,-177.5) {$k=5$, $128k \rightarrow 5$};
+\node[new] at (107,-186) {Sweep $k=1$--$31$};
+\node[new] at (131,-181.5) {Fine-tuning};
+\draw[change] (a) -- (94,-181.5);
+
+% legend
+\node[varied, minimum width=5mm, minimum height=3mm] at (4,-198) {};
+\node[anchor=west] at (7,-198) {part we changed};
+\node[old, minimum width=5mm, minimum height=3mm, inner sep=0pt] at (40,-198) {};
+\node[anchor=west] at (43,-198) {baseline setting};
+\node[new, minimum width=5mm, minimum height=3mm, inner sep=0pt] at (75,-198) {};
+\node[anchor=west] at (78,-198) {variant tried};
+\node[kept, minimum width=5mm, minimum height=3mm, inner sep=0pt] at (106,-198) {};
+\node[anchor=west] at (109,-198) {128-d pooled model};
+\end{tikzpicture}
+\caption{Baseline model (left) and what we changed in it (right)}
+\label{fig:model_changes}
+\end{figure}

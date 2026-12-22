@@ -13,4 +13,4 @@ DATA_N_FREQ = DATA_N_TIME // 2                        # 750 bins, 0-25 Hz at 1/3
 DATA_WAKE_MARGIN_SEC = 30 * 60                        # keep 30 min of wake before sleep onset / after sleep end
 
 # Dataset Nature (Missing Subjects)
-DATA_MISSING_SUBJECTS = {39, 68, 69, 78, 79} 
+DATA_MISSING_SUBJECTS = {39, 68, 69, 78, 79}

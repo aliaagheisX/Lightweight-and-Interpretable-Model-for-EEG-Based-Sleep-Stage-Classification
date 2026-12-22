@@ -31,7 +31,7 @@ class Results:
 
     @staticmethod
     def aggregate(rows):
-        """rows: {name: [run dirs (seeds)]} -> {name: {"mean": {metric}, "std": {metric}, "n": seeds, "params": int}}"""
+        """rows: {name: [run dirs (seeds)]} -> {name: {"mean": {metric}, "std": {metric}, "min" / "max": {metric}, "n": seeds, "params": int}}"""
         out = {}
         for name, runs in rows.items():
             loaded = [Results.load(run) for run in runs if Path(run).exists()]
@@ -39,6 +39,7 @@ class Results:
                 continue
             values = np.array([[val[k] for k in METRICS] for val, _ in loaded])
             out[name] = {"mean": dict(zip(METRICS, values.mean(0))), "std": dict(zip(METRICS, values.std(0, ddof=1) if len(values) > 1 else 0 * values[0])),
+                         "min": dict(zip(METRICS, values.min(0))), "max": dict(zip(METRICS, values.max(0))),
                          "n": len(values), "params": loaded[0][1]}
         return out
 
